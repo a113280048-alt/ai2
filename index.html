@@ -1,0 +1,2947 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI-900 答題遊戲</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #202124;
+      --muted: #6a6f77;
+      --paper: #fffdf8;
+      --line: #ded8ca;
+      --panel: #ffffff;
+      --panel-2: #f5efe3;
+      --accent: #0f766e;
+      --accent-2: #b45309;
+      --good: #15803d;
+      --bad: #b91c1c;
+      --focus: #1d4ed8;
+      --shadow: 0 18px 40px rgba(50, 42, 28, 0.16);
+      --radius: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        linear-gradient(120deg, rgba(15, 118, 110, 0.1), transparent 34%),
+        linear-gradient(260deg, rgba(180, 83, 9, 0.12), transparent 36%),
+        var(--paper);
+      color: var(--ink);
+      font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+      letter-spacing: 0;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(250px, 320px) minmax(0, 1fr);
+    }
+
+    .rail {
+      padding: 28px 22px;
+      background: #29251f;
+      color: #f8f3ea;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .brand {
+      display: grid;
+      grid-template-columns: 52px 1fr;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .badge-art {
+      width: 52px;
+      height: 52px;
+      display: block;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.15;
+      font-weight: 800;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      color: #d7ccba;
+      font-size: 13px;
+    }
+
+    .scoreboard {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: var(--radius);
+      padding: 12px;
+      min-height: 70px;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .stat span {
+      display: block;
+      margin-top: 7px;
+      color: #d7ccba;
+      font-size: 12px;
+    }
+
+    .filters {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .filter {
+      width: 100%;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: transparent;
+      color: #f8f3ea;
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 160ms ease, border-color 160ms ease;
+    }
+
+    .filter:hover,
+    .filter.active {
+      background: rgba(248, 243, 234, 0.12);
+      border-color: rgba(248, 243, 234, 0.36);
+    }
+
+    .actions {
+      margin-top: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .icon-btn,
+    .primary,
+    .ghost {
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      cursor: pointer;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+    }
+
+    .icon-btn:hover,
+    .primary:hover,
+    .ghost:hover {
+      transform: translateY(-1px);
+    }
+
+    .rail .ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8f3ea;
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    .workspace {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .topbar {
+      padding: 20px clamp(18px, 4vw, 46px);
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 253, 248, 0.82);
+      backdrop-filter: blur(14px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      z-index: 3;
+    }
+
+    .progress-shell {
+      flex: 1;
+      min-width: 120px;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .progress {
+      height: 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      overflow: hidden;
+      background: #eee8dc;
+    }
+
+    .progress > span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), #84cc16);
+      transition: width 220ms ease;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .icon-btn {
+      width: 44px;
+      background: var(--panel);
+      color: var(--ink);
+    }
+
+    .icon {
+      width: 19px;
+      height: 19px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex: none;
+    }
+
+    main {
+      padding: clamp(18px, 4vw, 46px);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+      gap: clamp(18px, 4vw, 36px);
+      align-content: start;
+    }
+
+    .question-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: clamp(18px, 3vw, 30px);
+      min-height: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .kicker {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 13px;
+      background: #e8f2ef;
+      color: #115e59;
+      border: 1px solid #bedbd4;
+    }
+
+    .chip.alt {
+      background: #fff1da;
+      color: #92400e;
+      border-color: #f0c98d;
+    }
+
+    .question-card h2 {
+      margin: 0;
+      font-size: clamp(23px, 3.1vw, 36px);
+      line-height: 1.35;
+      letter-spacing: 0;
+    }
+
+    .type-note {
+      color: var(--muted);
+      font-size: 14px;
+      min-height: 22px;
+    }
+
+    .options {
+      display: grid;
+      gap: 12px;
+    }
+
+    .option {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fffaf0;
+      padding: 14px 14px;
+      text-align: left;
+      display: grid;
+      grid-template-columns: 38px 1fr;
+      gap: 12px;
+      align-items: center;
+      cursor: pointer;
+      min-height: 66px;
+      color: var(--ink);
+    }
+
+    .option .letter {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #c9bda9;
+      color: #4b4438;
+      font-weight: 800;
+      background: white;
+    }
+
+    .option:hover {
+      border-color: #b9a78a;
+      background: #fff4df;
+    }
+
+    .option.selected {
+      border-color: var(--focus);
+      background: #eaf1ff;
+    }
+
+    .option.correct {
+      border-color: rgba(21, 128, 61, 0.8);
+      background: #eaf8ee;
+    }
+
+    .option.wrong {
+      border-color: rgba(185, 28, 28, 0.8);
+      background: #fff0ef;
+    }
+
+    .answer-bar {
+      margin-top: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 6px;
+    }
+
+    .primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      padding: 0 18px;
+      font-weight: 800;
+    }
+
+    .primary:disabled {
+      opacity: 0.46;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .ghost {
+      background: var(--panel);
+      color: var(--ink);
+      padding: 0 14px;
+    }
+
+    .feedback {
+      display: none;
+      border-left: 4px solid var(--accent);
+      background: #f8f3ea;
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      line-height: 1.7;
+    }
+
+    .feedback.show {
+      display: block;
+    }
+
+    .feedback.good {
+      border-color: var(--good);
+    }
+
+    .feedback.bad {
+      border-color: var(--bad);
+    }
+
+    .side {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .panel h3 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+
+    .category-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .category-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      color: #3c3933;
+      font-size: 14px;
+    }
+
+    .mini-bar {
+      grid-column: 1 / -1;
+      height: 7px;
+      border-radius: 999px;
+      background: #eadfce;
+      overflow: hidden;
+    }
+
+    .mini-bar span {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: var(--accent-2);
+      transition: width 180ms ease;
+    }
+
+    .review-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill-btn {
+      border: 1px solid var(--line);
+      background: #fffaf0;
+      color: var(--ink);
+      border-radius: 999px;
+      min-height: 30px;
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .answer-key {
+      max-height: 230px;
+      overflow: auto;
+      display: grid;
+      gap: 8px;
+      padding-right: 4px;
+    }
+
+    .key-row {
+      font-size: 13px;
+      color: #3f3b34;
+      display: grid;
+      grid-template-columns: 36px 1fr;
+      gap: 8px;
+      align-items: start;
+      border-bottom: 1px solid #ebe2d3;
+      padding-bottom: 8px;
+    }
+
+    .key-row:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      background: #29251f;
+      color: #fffaf0;
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms ease;
+      z-index: 20;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, -4px);
+    }
+
+    @media (max-width: 920px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      .rail {
+        position: static;
+        padding: 18px;
+      }
+
+      .scoreboard {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .filters {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      main {
+        grid-template-columns: 1fr;
+      }
+
+      .question-card {
+        min-height: auto;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .brand {
+        grid-template-columns: 44px 1fr;
+      }
+
+      .badge-art {
+        width: 44px;
+        height: 44px;
+      }
+
+      .scoreboard {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .filters {
+        grid-template-columns: 1fr;
+      }
+
+      .topbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .top-actions {
+        justify-content: stretch;
+      }
+
+      .icon-btn {
+        flex: 1;
+      }
+
+      .option {
+        grid-template-columns: 32px 1fr;
+        padding: 12px;
+      }
+
+      .option .letter {
+        width: 30px;
+        height: 30px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="rail">
+      <div class="brand">
+        <svg class="badge-art" viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <linearGradient id="badgeFill" x1="8" x2="56" y1="8" y2="56">
+              <stop offset="0" stop-color="#2dd4bf" />
+              <stop offset="0.55" stop-color="#f59e0b" />
+              <stop offset="1" stop-color="#ef4444" />
+            </linearGradient>
+          </defs>
+          <rect x="6" y="6" width="52" height="52" rx="10" fill="url(#badgeFill)" />
+          <path d="M21 40V24h8c5 0 8 3 8 8s-3 8-8 8h-8Z" fill="#fffaf0" opacity="0.96" />
+          <path d="M41 22v20M35 28h12M35 36h12" stroke="#29251f" stroke-width="4" stroke-linecap="round" />
+        </svg>
+        <div>
+          <h1>AI-900 題庫戰</h1>
+          <p>責任 AI、工作負載、ML、聊天機器人</p>
+        </div>
+      </div>
+
+      <section class="scoreboard" aria-label="答題統計">
+        <div class="stat">
+          <strong id="score">0</strong>
+          <span>分數</span>
+        </div>
+        <div class="stat">
+          <strong id="streak">0</strong>
+          <span>連勝</span>
+        </div>
+        <div class="stat">
+          <strong id="answered">0</strong>
+          <span>已答</span>
+        </div>
+        <div class="stat">
+          <strong id="accuracy">0%</strong>
+          <span>命中率</span>
+        </div>
+      </section>
+
+      <nav class="filters" aria-label="題目分類">
+        <button class="filter active" data-filter="全部">全部題目</button>
+        <button class="filter" data-filter="責任 AI">責任 AI</button>
+        <button class="filter" data-filter="工作負載">工作負載</button>
+        <button class="filter" data-filter="電腦視覺">電腦視覺</button>
+        <button class="filter" data-filter="自然語言處理">自然語言處理</button>
+        <button class="filter" data-filter="生成式 AI">生成式 AI</button>
+        <button class="filter" data-filter="機器學習">機器學習</button>
+        <button class="filter" data-filter="交談式 AI">交談式 AI</button>
+      </nav>
+
+      <div class="actions">
+        <button class="ghost" id="shuffleBtn">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+          洗牌
+        </button>
+        <button class="ghost" id="resetBtn">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg>
+          重置
+        </button>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="progress-shell">
+          <div class="progress-meta">
+            <span id="positionText">第 1 題</span>
+            <span id="poolText">32 題</span>
+          </div>
+          <div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" id="prevBtn" aria-label="上一題" title="上一題">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button class="icon-btn" id="nextIconBtn" aria-label="下一題" title="下一題">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <section class="question-card" aria-live="polite">
+          <div class="kicker">
+            <span class="chip" id="categoryChip">責任 AI</span>
+            <span class="chip alt" id="typeChip">單選題</span>
+          </div>
+          <h2 id="questionText"></h2>
+          <div class="type-note" id="typeNote"></div>
+          <div class="options" id="options"></div>
+          <div class="feedback" id="feedback"></div>
+          <div class="answer-bar">
+            <button class="ghost" id="markBtn">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21 12 17 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              加入複習
+            </button>
+            <div>
+              <button class="primary" id="submitBtn">送出答案</button>
+              <button class="primary" id="nextBtn" style="display:none;">下一題</button>
+            </div>
+          </div>
+        </section>
+
+        <aside class="side">
+          <section class="panel">
+            <h3>分類熟練度</h3>
+            <div class="category-list" id="categoryStats"></div>
+          </section>
+
+          <section class="panel">
+            <h3>錯題複習</h3>
+            <div class="review-list" id="reviewList"></div>
+          </section>
+
+          <section class="panel">
+            <h3>本輪答案</h3>
+            <div class="answer-key" id="answerKey"></div>
+          </section>
+        </aside>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const questions = [
+      {
+        id: 1,
+        category: "責任 AI",
+        type: "single",
+        text: "說明用以定型模型的資料來源，是哪一項 Microsoft 責任 AI 準則的範例？",
+        options: { A: "隱私權與安全性", B: "公平性", C: "可靠性和安全性", D: "透明度" },
+        answer: ["D"],
+        explanation: "說明資料來源、讓人理解模型如何建立與判斷，核心是透明度。"
+      },
+      {
+        id: 2,
+        category: "責任 AI",
+        type: "single",
+        text: "公司探索語音辨識技術用於智慧型家用裝置，想找出可能無意間遺漏特定使用者群組的屏障。這是哪一項準則？",
+        options: { A: "權責", B: "公平性", C: "隱私權與安全性", D: "包容性" },
+        answer: ["D"],
+        explanation: "找出被遺漏的使用者群組、讓不同族群都能使用，屬於包容性。"
+      },
+      {
+        id: 3,
+        category: "工作負載",
+        type: "single",
+        text: "回答退款及換貨問題的自動化聊天機器人，屬於哪一種 AI 工作負載？",
+        options: { A: "異常偵測", B: "電腦視覺", C: "知識採礦", D: "自然語言處理" },
+        answer: ["D"],
+        explanation: "聊天機器人需要理解使用者文字與回覆問題，屬於自然語言處理。"
+      },
+      {
+        id: 4,
+        category: "工作負載",
+        type: "single",
+        text: "判斷相片中是否有人物，屬於哪一種 AI 工作負載？",
+        options: { A: "異常偵測", B: "電腦視覺", C: "知識採礦", D: "自然語言處理" },
+        answer: ["B"],
+        explanation: "相片、影像、人物偵測都是電腦視覺。"
+      },
+      {
+        id: 5,
+        category: "自然語言處理",
+        type: "single",
+        text: "判斷評論為正面或負面，屬於哪一種 AI 工作負載？",
+        options: { A: "異常偵測", B: "電腦視覺", C: "知識採礦", D: "自然語言處理" },
+        answer: ["D"],
+        explanation: "判斷文字情緒是情感分析，屬於 NLP。"
+      },
+      {
+        id: 6,
+        category: "責任 AI",
+        type: "single",
+        text: "AI 系統不應反映用於訓練系統的資料集偏差，是哪個 Microsoft 責任 AI 準則？",
+        options: { A: "權責性", B: "公平性", C: "包容性", D: "透明度" },
+        answer: ["B"],
+        explanation: "資料偏差造成不公平結果時，重點是公平性。"
+      },
+      {
+        id: 7,
+        category: "自然語言處理",
+        type: "truefalse",
+        text: "監視線上服務的評論是否包含不雅用語，為一項自然語言處理範例。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "評論是不結構化文字，偵測不雅用語屬於 NLP。"
+      },
+      {
+        id: 8,
+        category: "工作負載",
+        type: "truefalse",
+        text: "辨識影像中品牌標誌，為一項自然語言處理範例。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "品牌標誌在影像中，應歸類為電腦視覺。"
+      },
+      {
+        id: 9,
+        category: "自然語言處理",
+        type: "truefalse",
+        text: "監視公開新聞網站是否包含產品負面陳述，為一項自然語言處理範例。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "分析新聞文字中的負面陳述，是 NLP 的文字分析。"
+      },
+      {
+        id: 10,
+        category: "責任 AI",
+        type: "multi",
+        text: "Microsoft 責任 AI 的指導準則是哪三項？",
+        options: { A: "決斷性", B: "固執性", C: "知識性", D: "公平性", E: "包容性", F: "可靠性和安全性" },
+        answer: ["D", "E", "F"],
+        explanation: "公平性、包容性、可靠性和安全性都是責任 AI 準則；其他三項不是。"
+      },
+      {
+        id: 11,
+        category: "自然語言處理",
+        type: "multi",
+        text: "下列哪兩個案例是自然語言處理工作負載範例？",
+        options: { A: "監控機器溫度，以在溫度達到特定閾值時打開風扇", B: "可以回答諸如「今天天氣如何？」等問題的家用智慧型裝置", C: "自動將車前燈插入汽車的生產線機械", D: "使用知識庫以互動方式回答使用者問題的網站" },
+        answer: ["B", "D"],
+        explanation: "能理解問題並互動回答，屬於 NLP 或交談式 AI 的典型情境。"
+      },
+      {
+        id: 12,
+        category: "自然語言處理",
+        type: "single",
+        text: "網站聊天機器人需要根據客戶鍵入的內容，偵測客戶何時感到沮喪。應使用哪一種類型的 AI 工作負載？",
+        options: { A: "迴歸", B: "自然語言處理", C: "異常偵測", D: "電腦視覺" },
+        answer: ["B"],
+        explanation: "從文字偵測情緒或沮喪程度，是 NLP 的情感分析。"
+      },
+      {
+        id: 13,
+        category: "工作負載",
+        type: "single",
+        text: "公司要打造瓶罐回收機，必須自動識別正確形狀的瓶罐並拒收其他項目。應使用哪種 AI 工作負載？",
+        options: { A: "自然語言處理", B: "電腦視覺", C: "知識採礦", D: "異常偵測" },
+        answer: ["B"],
+        explanation: "辨識瓶罐形狀是影像判斷，屬於電腦視覺。"
+      },
+      {
+        id: 14,
+        category: "機器學習",
+        type: "single",
+        text: "預測貸款是否償還的銀行系統，是哪個類型的機器學習範例？",
+        options: { A: "分類", B: "叢集", C: "迴歸" },
+        answer: ["A"],
+        explanation: "是否償還是離散類別結果，因此是分類。"
+      },
+      {
+        id: 15,
+        category: "責任 AI",
+        type: "multi",
+        text: "建置 AI 應用程式時，若要遵循負責任 AI 準則，應遵循哪兩個做法？",
+        options: { A: "實作敏捷式軟體開發方法", B: "建立風險治理委員會，包括合法小組、風險治理小組與隱私保護專員", C: "防止洩漏使用 AI 演算法自動做出決策", D: "實作 AI 模型驗證程序，做為軟體檢閱程序的一部分" },
+        answer: ["B", "D"],
+        explanation: "治理委員會與模型驗證程序對應權責性與負責任部署。"
+      },
+      {
+        id: 16,
+        category: "機器學習",
+        type: "truefalse",
+        text: "根據歷史資料預測房價，為異常偵測範例。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "預測房價是迴歸，不是異常偵測。"
+      },
+      {
+        id: 17,
+        category: "機器學習",
+        type: "truefalse",
+        text: "在慣常模式中尋找偏差，藉以識別可疑的登入，為異常偵測範例。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "從正常登入模式中找出偏離行為，是異常偵測。"
+      },
+      {
+        id: 18,
+        category: "機器學習",
+        type: "truefalse",
+        text: "根據患者的病歷預測患者是否會罹患糖尿病，為異常偵測範例。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "是否會罹病是分類問題，不是異常偵測。"
+      },
+      {
+        id: 19,
+        category: "責任 AI",
+        type: "single",
+        text: "當重要欄位包含不尋常或缺少值時，確保 AI 系統不會提供預測，是負責任 AI 的什麼準則？",
+        options: { A: "包容性", B: "隱私權與安全性", C: "可靠性與安全性", D: "透明度" },
+        answer: ["C"],
+        explanation: "遇到缺少值或異常值時仍安全處理，屬於可靠性與安全性。"
+      },
+      {
+        id: 20,
+        category: "責任 AI",
+        type: "single",
+        text: "建置 AI 系統時，哪項工作可協助服務符合 Microsoft 責任 AI 的透明度準則？",
+        options: { A: "確定定型資料集具有母體代表性", B: "提供文件以利開發人員偵錯程式碼", C: "啟用自動調整功能，以確保服務能根據需求調整", D: "確定所有視覺效果都有可供螢幕助讀程式讀取的相關聯文字" },
+        answer: ["B"],
+        explanation: "文件、偵錯、理解模型與系統行為，對應透明度。"
+      },
+      {
+        id: 21,
+        category: "自然語言處理",
+        type: "single",
+        text: "建立錄音的文字記錄，是下列何者的範例？",
+        options: { A: "電腦視覺工作負載", B: "知識採礦工作負載", C: "自然語言處理工作負載", D: "生成式 AI 工作負載" },
+        answer: ["C"],
+        explanation: "語音轉文字屬於語音與自然語言處理範疇。"
+      },
+      {
+        id: 22,
+        category: "責任 AI",
+        type: "single",
+        text: "必須記錄決策流程，讓相關人員得以確認特定報價的根據。這是哪一項責任 AI 準則？",
+        options: { A: "權責", B: "公平性", C: "包容性", D: "隱私權和安全性", E: "可靠性和安全性", F: "透明度" },
+        answer: ["F"],
+        explanation: "記錄決策流程、確認根據，是讓 AI 判斷可理解與可追溯，屬於透明度。"
+      },
+      {
+        id: 23,
+        category: "責任 AI",
+        type: "single",
+        text: "只有決策流程相關人員可以看到客戶個人資訊。這是哪一項責任 AI 準則？",
+        options: { A: "權責", B: "公平性", C: "包容性", D: "隱私權和安全性", E: "可靠性和安全性", F: "透明度" },
+        answer: ["D"],
+        explanation: "限制個資存取權限，核心是隱私權和安全性。"
+      },
+      {
+        id: 24,
+        category: "責任 AI",
+        type: "single",
+        text: "使用螢幕助讀程式或其他輔助技術的使用者必須能存取此系統。這是哪一項責任 AI 準則？",
+        options: { A: "權責", B: "公平性", C: "包容性", D: "隱私權和安全性", E: "可靠性和安全性", F: "透明度" },
+        answer: ["C"],
+        explanation: "輔助技術、螢幕助讀、不同使用者都可使用，屬於包容性。"
+      },
+      {
+        id: 25,
+        category: "交談式 AI",
+        type: "truefalse",
+        text: "會回答諸如「我的下一場約會是何時？」等問題的家用智慧型裝置，為交談式 AI 的範例。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "能用自然語言問答與互動，是交談式 AI。"
+      },
+      {
+        id: 26,
+        category: "交談式 AI",
+        type: "truefalse",
+        text: "公司網站上的互動式網路聊天功能，可以使用 Azure Bot Service 實作。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "Azure Bot Service 可用來裝載與整合聊天機器人。"
+      },
+      {
+        id: 27,
+        category: "交談式 AI",
+        type: "truefalse",
+        text: "為預先錄製影片自動產生字幕，是交談式 AI 的範例。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "自動產生字幕是語音轉文字，不是交談式 AI。"
+      },
+      {
+        id: 28,
+        category: "自然語言處理",
+        type: "single",
+        text: "有一些儲存成文字檔案的保險理賠報表，需要從報表中擷取關鍵字詞以產生摘要。應使用哪一種類型的 AI 工作負載？",
+        options: { A: "異常偵測", B: "電腦視覺", C: "知識採礦", D: "自然語言處理" },
+        answer: ["D"],
+        explanation: "從文字擷取關鍵字詞與摘要，是自然語言處理。"
+      },
+      {
+        id: 29,
+        category: "責任 AI",
+        type: "single",
+        text: "下列哪一項敘述是 Microsoft 責任 AI 準則的範例？",
+        options: { A: "AI 系統必須只能使用公開提供的資料", B: "AI 系統必須保障公司的利益", C: "AI 系統必須易於理解", D: "AI 系統必須將個人詳細資料公開" },
+        answer: ["C"],
+        explanation: "易於理解對應透明度，是責任 AI 的重要原則。"
+      },
+      {
+        id: 30,
+        category: "自然語言處理",
+        type: "single",
+        text: "可以回答「台積電股票價格是多少？」這種問題的智慧型裝置，是哪一種 AI 工作負載的範例？",
+        options: { A: "異常偵測", B: "自然語言處理", C: "電腦視覺", D: "知識採礦" },
+        answer: ["B"],
+        explanation: "理解自然語言問題並回答，是 NLP / 交談式 AI 的典型應用。"
+      },
+      {
+        id: 31,
+        category: "責任 AI",
+        type: "single",
+        text: "開發 AI 自動駕駛汽車系統時，應套用哪個 Microsoft 責任 AI 準則，以確保系統在生命週期內維持一致的作業？",
+        options: { A: "公平性", B: "可靠性和安全性", C: "權責性", D: "包容性" },
+        answer: ["B"],
+        explanation: "自動駕駛、一致運作、安全生命週期，都是可靠性和安全性。"
+      },
+      {
+        id: 32,
+        category: "責任 AI",
+        type: "single",
+        text: "正在開發一套系統以預測英國駕駛的保險價格，需盡量降低非預期偏差。應採取什麼措施？",
+        options: { A: "取得完全隨機的定型樣本", B: "使用全球保險公司的資料建立定型資料集", C: "從資料中移除受保護特性的相關資訊，然後再進行取樣", D: "取得代表英國人口的定型樣本" },
+        answer: ["D"],
+        explanation: "代表目標族群的訓練樣本可降低偏差，對應公平性。"
+      },
+      {
+        id: 33,
+        category: "機器學習",
+        type: "truefalse",
+        text: "您使用未標記的資料定型迴歸模型。",
+        options: { A: "是", B: "否" },
+        answer: ["B"],
+        explanation: "迴歸是監督式學習，需要有標籤，而且標籤通常是要預測的數值。"
+      },
+      {
+        id: 34,
+        category: "機器學習",
+        type: "truefalse",
+        text: "分類技術用來預測一段時間後的連續數值。",
+        options: { A: "是", B: "否" },
+        answer: ["B"],
+        explanation: "連續數值是迴歸；分類是預測類別，例如是/否或高/中/低。"
+      },
+      {
+        id: 35,
+        category: "機器學習",
+        type: "truefalse",
+        text: "依共同特性分組項目為叢集範例。",
+        options: { A: "是", B: "否" },
+        answer: ["A"],
+        explanation: "叢集就是根據相似特徵自動分群，通常不需要事先標籤。"
+      },
+      {
+        id: 36,
+        category: "機器學習",
+        type: "truefalse",
+        text: "若為迴歸模型，標籤必須是數值。",
+        options: { A: "是", B: "否" },
+        answer: ["A"],
+        explanation: "迴歸模型的目標是預測連續數值，因此標籤應是數值。"
+      },
+      {
+        id: 37,
+        category: "機器學習",
+        type: "truefalse",
+        text: "若為叢集模型，必須提供標籤。",
+        options: { A: "是", B: "否" },
+        answer: ["B"],
+        explanation: "叢集是非監督式學習，目標是讓模型自行找出資料中的群組。"
+      },
+      {
+        id: 38,
+        category: "機器學習",
+        type: "truefalse",
+        text: "若為分類模型，標籤必須為數值。",
+        options: { A: "是", B: "否" },
+        answer: ["B"],
+        explanation: "分類模型的標籤是類別，不一定是數值，例如通過/不通過、低/中/高。"
+      },
+      {
+        id: 39,
+        category: "機器學習",
+        type: "single",
+        text: "根據人口統計資料為乘客指派類別，應使用哪一種機器學習模型？",
+        options: { A: "分類", B: "迴歸", C: "叢集" },
+        answer: ["C"],
+        explanation: "題目是依資料特性把乘客分成族群，屬於叢集。"
+      },
+      {
+        id: 40,
+        category: "機器學習",
+        type: "single",
+        text: "根據飛行距離預測消耗的燃油量，應使用哪一種機器學習模型？",
+        options: { A: "分類", B: "迴歸", C: "叢集" },
+        answer: ["B"],
+        explanation: "燃油量是連續數值，因此使用迴歸。"
+      },
+      {
+        id: 41,
+        category: "機器學習",
+        type: "single",
+        text: "根據人口統計資料預測乘客是否會錯過他們的航班，應使用哪一種機器學習模型？",
+        options: { A: "分類", B: "迴歸", C: "叢集" },
+        answer: ["A"],
+        explanation: "是否會錯過航班是是/否類別，因此是分類。"
+      },
+      {
+        id: 42,
+        category: "機器學習",
+        type: "single",
+        text: "下列哪個模型可用以預測拍賣品售價？",
+        options: { A: "分類", B: "叢集", C: "迴歸" },
+        answer: ["C"],
+        explanation: "售價是數值，所以使用迴歸模型。"
+      },
+      {
+        id: 43,
+        category: "機器學習",
+        type: "single",
+        text: "您該使用哪種機器學習類型預測下個月售出的禮品卡數量？",
+        options: { A: "分類", B: "迴歸", C: "叢集" },
+        answer: ["B"],
+        explanation: "售出數量是數值預測，因此是迴歸。"
+      },
+      {
+        id: 44,
+        category: "機器學習",
+        type: "single",
+        text: "您需要預測某個區域的動物族群規模。應使用哪一種 Azure Machine Learning 類型？",
+        options: { A: "分類", B: "迴歸", C: "叢集" },
+        answer: ["B"],
+        explanation: "族群規模是數量，屬於連續或數值預測，因此是迴歸。"
+      },
+      {
+        id: 45,
+        category: "機器學習",
+        type: "single",
+        text: "您想預測某國家公園內動物的數量，應使用哪種類型的 Azure Machine Learning 模型？",
+        options: { A: "分類", B: "迴歸", C: "叢集" },
+        answer: ["B"],
+        explanation: "動物數量是數值，所以使用迴歸。"
+      },
+      {
+        id: 46,
+        category: "機器學習",
+        type: "single",
+        text: "您想找出具有相似購物習慣的人員族群，該使用哪種機器學習類型？",
+        options: { A: "分類", B: "迴歸", C: "叢集" },
+        answer: ["C"],
+        explanation: "找出相似購物習慣的族群是分群問題，屬於叢集。"
+      },
+      {
+        id: 47,
+        category: "機器學習",
+        type: "single",
+        text: "關於機器學習的過程，應如何分割用於訓練和評估的資料？",
+        options: { A: "用特徵進行訓練，標籤則用來進行評估", B: "用標籤進行訓練，特徵則用來進行評估", C: "將資料隨機分割為訓練資料行和評估資料行", D: "將資料隨機分割為訓練資料列和評估資料列" },
+        answer: ["D"],
+        explanation: "資料集通常按資料列隨機切分為訓練集與評估/測試集。"
+      },
+      {
+        id: 48,
+        category: "機器學習",
+        type: "truefalse",
+        text: "Azure Machine Learning 設計工具提供拖放視覺效果畫布，以供建置、測試和部署機器學習模型。",
+        options: { A: "是", B: "否" },
+        answer: ["A"],
+        explanation: "Azure ML Designer 的核心特色就是拖放式視覺畫布。"
+      },
+      {
+        id: 49,
+        category: "機器學習",
+        type: "truefalse",
+        text: "Azure Machine Learning 設計工具提供可將進度儲存為管線草稿。",
+        options: { A: "是", B: "否" },
+        answer: ["A"],
+        explanation: "Designer 可建立並儲存機器學習管線。"
+      },
+      {
+        id: 50,
+        category: "機器學習",
+        type: "truefalse",
+        text: "Azure Machine Learning 設計工具可併入自訂的 JavaScript 函式。",
+        options: { A: "是", B: "否" },
+        answer: ["B"],
+        explanation: "Azure ML Designer 常見自訂程式支援是 Python/R，不是自訂 JavaScript 函式。"
+      },
+      {
+        id: 51,
+        category: "機器學習",
+        type: "truefalse",
+        text: "自動化機器學習讓您能夠將自訂 Python 程式碼包含在訓練管線中。",
+        options: { A: "是", B: "否" },
+        answer: ["B"],
+        explanation: "自動化 ML 主要是自動嘗試演算法與參數，不是用來視覺化串接自訂 Python 訓練管線。"
+      },
+      {
+        id: 52,
+        category: "機器學習",
+        type: "truefalse",
+        text: "自動化機器學習實作機器學習解決方案無需程式設計經驗。",
+        options: { A: "是", B: "否" },
+        answer: ["A"],
+        explanation: "AutoML 的目標是降低建模門檻，可用較少程式碼快速訓練模型。"
+      },
+      {
+        id: 53,
+        category: "機器學習",
+        type: "truefalse",
+        text: "自動化機器學習使您能夠在互動式畫布中以視覺方式連接資料集和模組。",
+        options: { A: "是", B: "否" },
+        answer: ["B"],
+        explanation: "互動畫布連接資料集和模組是 Azure ML Designer，不是 AutoML。"
+      },
+      {
+        id: 54,
+        category: "機器學習",
+        type: "single",
+        text: "應該如何使用 Azure Machine Learning 設計工具建立叢集模型並評估該模型？",
+        options: { A: "將原始資料集分割成特徵和標籤資料集，使用特徵資料集進行評估", B: "將原始資料集分割成定型和測試資料集，使用測試資料集進行評估", C: "將原始資料集分割成定型和測試資料集，使用定型資料集進行評估", D: "使用原始資料集進行定型和評估" },
+        answer: ["B"],
+        explanation: "即使是叢集，也應分割訓練與測試資料，並用測試資料評估。"
+      },
+      {
+        id: 55,
+        category: "機器學習",
+        type: "multi",
+        text: "使用 Azure Machine Learning 設計工具發佈推斷管線時，應使用哪兩個參數來存取 Web 服務？",
+        options: { A: "模型名稱", B: "REST 端點", C: "驗證金鑰", D: "定型端點" },
+        answer: ["B", "C"],
+        explanation: "發佈推斷服務後，通常透過 REST 端點與驗證金鑰存取。"
+      },
+      {
+        id: 56,
+        category: "機器學習",
+        type: "truefalse",
+        text: "根據不同使用量來統計資料分組文件，為叢集模型的運用實例。",
+        options: { A: "是", B: "否" },
+        answer: ["A"],
+        explanation: "依使用量等特徵把文件分組，是叢集。"
+      },
+      {
+        id: 57,
+        category: "機器學習",
+        type: "truefalse",
+        text: "根據症狀和診斷測試結果分組相似的病患，為叢集模型的運用實例。",
+        options: { A: "是", B: "否" },
+        answer: ["A"],
+        explanation: "依相似症狀與測試結果分組病患，是叢集。"
+      },
+      {
+        id: 58,
+        category: "機器學習",
+        type: "truefalse",
+        text: "根據花粉數預測某人會罹患輕度、中度還是嚴重的過敏症狀，為叢集模型的運用實例。",
+        options: { A: "是", B: "否" },
+        answer: ["B"],
+        explanation: "輕度、中度、嚴重是預測類別，屬於分類，不是叢集。"
+      },
+      {
+        id: 59,
+        category: "機器學習",
+        type: "single",
+        text: "要訓練模型預測計程車行程費用，應該用什麼選項作為特徵？",
+        options: { A: "各計程車行程的車費", B: "各計程車行程的單程距離", C: "資料集中的計程車行程數", D: "各計程車行程的單程" },
+        answer: ["B"],
+        explanation: "要預測車費時，車費是標籤；行程距離可作為輸入特徵。"
+      },
+      {
+        id: 60,
+        category: "機器學習",
+        type: "single",
+        text: "使用上次的消費日期、消費頻率、消費金額 RFM 值，來識別客戶群中的客層，為哪種模型範例？",
+        options: { A: "分類", B: "迴歸", C: "叢集", D: "正規化" },
+        answer: ["C"],
+        explanation: "用 RFM 找出自然形成的客戶族群，是典型客戶分群，也就是叢集。"
+      },
+      {
+        id: 61,
+        category: "機器學習",
+        type: "single",
+        text: "使用 Azure Machine Learning 設計工具部署模型時，正確順序是哪一個？a. 內嵌及準備資料集 b. 定型模型 c. 對驗證資料集評估模型 d. 對原始資料集評估模型 e. 將資料隨機分割為訓練資料與驗證資料",
+        options: { A: "aebc", B: "abcde", C: "bade", D: "cabed" },
+        answer: ["A"],
+        explanation: "標準流程是準備資料、分割資料、定型模型、用驗證資料評估模型。"
+      },
+      {
+        id: 62,
+        category: "機器學習",
+        type: "single",
+        text: "在 Azure Machine Learning 設計工具中，可使用下列何者探索潛在特徵資料行中值的分佈？",
+        options: { A: "Normalize Data（正常化資料）模組", B: "Select Columns in Dataset（選取資料集中的資料行）模組", C: "資料集輸出視覺化", D: "評估結果視覺化特徵" },
+        answer: ["C"],
+        explanation: "資料集輸出視覺化可用來探索欄位分佈與資料內容。"
+      },
+      {
+        id: 63,
+        category: "機器學習",
+        type: "single",
+        text: "必須利用現有資料集建立訓練資料集和驗證資料集。應使用 Azure Machine Learning 設計工具的哪個模組？",
+        options: { A: "選取資料集中的資料行", B: "合併資料", C: "分割資料", D: "新增資料列" },
+        answer: ["C"],
+        explanation: "建立訓練與驗證資料集要使用分割資料模組。"
+      },
+      {
+        id: 64,
+        category: "機器學習",
+        type: "single",
+        text: "評估模型效能時，何者使用 0 和 1 值的網格顯示預測和實際的正負值？",
+        options: { A: "AUC 計量", B: "混淆矩陣", C: "ROC 曲線", D: "閾值" },
+        answer: ["B"],
+        explanation: "混淆矩陣用格狀表比較預測正負與實際正負，例如 TP、TN、FP、FN。"
+      },
+      {
+        id: 65,
+        category: "機器學習",
+        type: "single",
+        text: "機器學習建立迴歸模型時，標籤應該使用哪種資料型別？",
+        options: { A: "布林值", B: "日期時間", C: "數值", D: "文字" },
+        answer: ["C"],
+        explanation: "迴歸的標籤是要預測的數值。"
+      },
+      {
+        id: 66,
+        category: "機器學習",
+        type: "single",
+        text: "針對下列何者，您可使用資料集的其中一部分來準備機器學習模型並保持資料集平衡，以驗證結果？",
+        options: { A: "時間限制", B: "特徵工程", C: "MLflow 模型", D: "模型定型" },
+        answer: ["D"],
+        explanation: "使用部分資料訓練模型並保留資料驗證結果，是模型定型流程的一部分。"
+      },
+      {
+        id: 67,
+        category: "機器學習",
+        type: "single",
+        text: "Azure Machine Learning 設計工具可讓您建立機器學習模型，是藉由下列何者？",
+        options: { A: "在視覺效果畫布上新增與連結模組", B: "自動執行一般資料準備工作", C: "自動選取演算法以建置最精確的模型", D: "使用 Code First 筆記本體驗" },
+        answer: ["A"],
+        explanation: "Designer 是拖放式工具，透過在畫布上新增並連接模組建立管線。"
+      },
+      {
+        id: 68,
+        category: "機器學習",
+        type: "single",
+        text: "下列何者會針對指定的計算目標執行工作，並且為實驗和工作流程進行系統化追蹤？",
+        options: { A: "元件", B: "資料集", C: "管線", D: "Azure Machine Learning 作業" },
+        answer: ["D"],
+        explanation: "Azure Machine Learning 作業會在計算目標上執行，並用於追蹤實驗與流程。"
+      },
+      {
+        id: 69,
+        category: "機器學習",
+        type: "single",
+        text: "要使用 Azure Machine Learning 工作室與自動化機器學習建置並訓練模型，應先建立下列哪一項？",
+        options: { A: "Jupyter Notebook", B: "資料集", C: "已註冊的資料集", D: "Machine Learning 設計工具管線" },
+        answer: ["C"],
+        explanation: "在常見 AI-900 題境中，使用 AutoML 前要先建立可供訓練使用的已註冊資料集。"
+      },
+      {
+        id: 70,
+        category: "機器學習",
+        type: "single",
+        text: "應採取什麼措施以減少機器學習分類模型所產生的誤判為真之數目？",
+        options: { A: "增加定型反覆運算的數目", B: "修改有利於錯誤否定的閥值", C: "修改有利於誤判為真的閥值", D: "在定型資料中納入測試資料" },
+        answer: ["C"],
+        explanation: "不重新訓練模型時，可透過調整分類閾值來改變誤判為真與錯誤否定的比例。"
+      },
+      {
+        id: 71,
+        category: "責任 AI",
+        type: "single",
+        text: "使用自動化機器學習 UI 建置模型時，必須確保符合 Microsoft 責任 AI 透明度準則。應如何做？",
+        options: { A: "將並行反覆運算上限設為 0", B: "啟用最佳解釋模型", C: "將驗證類型設為自動", D: "將主要計量設為精確度" },
+        answer: ["B"],
+        explanation: "最佳解釋模型可協助理解模型如何做出預測，對應透明度。"
+      },
+      {
+        id: 72,
+        category: "機器學習",
+        type: "single",
+        text: "你需要追蹤數個使用 Azure Machine Learning 進行訓練的模型版本，該怎麼做？",
+        options: { A: "解釋模型", B: "註冊模型", C: "佈建推斷叢集", D: "註冊訓練資料" },
+        answer: ["B"],
+        explanation: "要追蹤多個模型版本，應使用註冊模型。"
+      },
+      {
+        id: 73,
+        category: "電腦視覺",
+        type: "single",
+        text: "哪一個電腦視覺功能可以為數位相片產生自動標題？",
+        options: { A: "描述影像", B: "偵測物件", C: "辨識文字", D: "找出感興趣的區域" },
+        answer: ["A"],
+        explanation: "為相片產生標題或描述，屬於描述影像功能。"
+      },
+      {
+        id: 74,
+        category: "電腦視覺",
+        type: "single",
+        text: "慈善活動需要分析 Twitter 相片，確認相片包含一或多張臉部，且至少一名人物戴著墨鏡。應使用哪一項來分析影像？",
+        options: { A: "Azure AI 電腦視覺服務中的描述影像作業", B: "臉部服務中的偵測作業", C: "Azure AI 電腦視覺服務中的分析影像作業", D: "臉部服務中的驗證作業" },
+        answer: ["B"],
+        explanation: "臉部偵測可找出臉部，也可偵測配件，例如墨鏡。"
+      },
+      {
+        id: 75,
+        category: "電腦視覺",
+        type: "single",
+        text: "下列何者可用於讀取輸送帶上的產品標籤？",
+        options: { A: "影像分類", B: "影像處理", C: "物件偵測", D: "光學字元辨識 (OCR)" },
+        answer: ["D"],
+        explanation: "讀取標籤上的文字是 OCR。"
+      },
+      {
+        id: 76,
+        category: "電腦視覺",
+        type: "single",
+        text: "下列何者用於在一個影像中識別多種項目？",
+        options: { A: "影像分類", B: "影像描述", C: "物件偵測", D: "光學字元辨識 (OCR)" },
+        answer: ["C"],
+        explanation: "一張影像中找出多個項目及其位置，屬於物件偵測。"
+      },
+      {
+        id: 77,
+        category: "電腦視覺",
+        type: "single",
+        text: "為社交媒體建置影像標記解決方案，以便自動標記朋友的影像。應使用哪一個 Azure AI 服務？",
+        options: { A: "臉部", B: "文件智慧服務", C: "電腦視覺", D: "語言" },
+        answer: ["A"],
+        explanation: "自動標記朋友需要辨識特定人員，應使用臉部服務。"
+      },
+      {
+        id: 78,
+        category: "電腦視覺",
+        type: "single",
+        text: "請配對電腦視覺工作負載類型：① 影像分類 ② 物件偵測 ③ 光學字元辨識。A. 產生影像標題 B. 擷取電影海報影像中的電影名稱 C. 找到影像中的車輛。",
+        options: { A: "①②③", B: "①③②", C: "②③①", D: "③②①" },
+        answer: ["B"],
+        explanation: "產生標題是影像分類/描述，擷取電影名稱是 OCR，找到車輛是物件偵測。"
+      },
+      {
+        id: 79,
+        category: "電腦視覺",
+        type: "single",
+        text: "處理馬拉松相片時，若要辨識跑者身份，必須讀取跑者運動衫上的號碼。應使用哪種電腦視覺類型？",
+        options: { A: "影像分類", B: "物件偵測", C: "光學字元辨識", D: "臉部辨識" },
+        answer: ["C"],
+        explanation: "讀取運動衫上的號碼是從影像擷取文字，屬於 OCR。"
+      },
+      {
+        id: 80,
+        category: "電腦視覺",
+        type: "single",
+        text: "下列何項服務的功能可從手寫文件中擷取文字？",
+        options: { A: "臉部辨識", B: "物件偵測", C: "光學字元辨識", D: "影像分類" },
+        answer: ["C"],
+        explanation: "從手寫文件擷取文字是 OCR。"
+      },
+      {
+        id: 81,
+        category: "電腦視覺",
+        type: "single",
+        text: "下列哪一個範例是根據影片摘要計算某區域的動物數目？",
+        options: { A: "預測", B: "異常偵測", C: "知識採礦", D: "電腦視覺" },
+        answer: ["D"],
+        explanation: "從影片影像中辨識並計算動物，屬於電腦視覺。"
+      },
+      {
+        id: 82,
+        category: "電腦視覺",
+        type: "truefalse",
+        text: "物件偵測可以識別影像中受損產品的位置。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "物件偵測會找出物件類型與位置，通常以邊界框表示。"
+      },
+      {
+        id: 83,
+        category: "電腦視覺",
+        type: "truefalse",
+        text: "物件偵測可以識別影像中受損產品的多個實例。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "物件偵測可以在同一張影像中找出同一類物件的多個實例。"
+      },
+      {
+        id: 84,
+        category: "電腦視覺",
+        type: "truefalse",
+        text: "物件偵測可以識別影像中多種類型的受損產品。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "物件偵測可以偵測多個類別，並標示各自的位置。"
+      },
+      {
+        id: 85,
+        category: "電腦視覺",
+        type: "multi",
+        text: "使用電腦視覺可執行下列哪兩項工作？",
+        options: { A: "將影像中的文字翻譯為不同語言", B: "辨識手寫文字", C: "訓練自訂影像分類模型", D: "偵測影像中臉部" },
+        answer: ["B", "D"],
+        explanation: "電腦視覺可辨識手寫文字，也可做影像中的臉部偵測；翻譯屬於語言服務，自訂訓練偏向 Custom Vision。"
+      },
+      {
+        id: 86,
+        category: "電腦視覺",
+        type: "single",
+        text: "判斷影像中汽車位置，並估計車與車之間的距離，應使用哪種電腦視覺類型？",
+        options: { A: "臉部分析", B: "物件偵測", C: "影像分類", D: "光學字元辨識" },
+        answer: ["B"],
+        explanation: "需要找出汽車的位置，因此是物件偵測。"
+      },
+      {
+        id: 87,
+        category: "電腦視覺",
+        type: "single",
+        text: "要建置一個會識別影像中名人的應用程式，應使用哪一項服務？",
+        options: { A: "Azure OpenAI 服務", B: "Azure AI 視覺", C: "交談語言理解 (CLU)", D: "Azure Machine Learning" },
+        answer: ["B"],
+        explanation: "依題目答案，識別影像中的名人應選 Azure AI 視覺。"
+      },
+      {
+        id: 88,
+        category: "電腦視覺",
+        type: "single",
+        text: "若要識別影像中名人，應使用哪種電腦視覺工作負載類型？",
+        options: { A: "臉部辨識", B: "物件偵測", C: "影像分類", D: "光學字元辨識" },
+        answer: ["C"],
+        explanation: "依題目答案，識別影像中的名人歸為影像分類工作負載。"
+      },
+      {
+        id: 89,
+        category: "電腦視覺",
+        type: "single",
+        text: "公司有 2000 張小工具數位相片，需要在相片中識別小工具的位置，應使用下列何者？",
+        options: { A: "Azure AI 電腦視覺空間分析", B: "Azure AI 自訂視覺物件偵測", C: "Azure AI 電腦視覺影像分析", D: "Azure AI 自訂視覺分類" },
+        answer: ["B"],
+        explanation: "使用自己的影像訓練並找出物件位置，應使用 Custom Vision 物件偵測。"
+      },
+      {
+        id: 90,
+        category: "電腦視覺",
+        type: "single",
+        text: "可透過哪項服務使用自己的影像來定型物件偵測模型？",
+        options: { A: "Azure AI 電腦視覺", B: "Azure AI 自訂視覺", C: "Azure AI 文件智慧服務", D: "媒體用影片分析器" },
+        answer: ["B"],
+        explanation: "用自己的影像訓練分類或物件偵測模型，是 Azure AI 自訂視覺。"
+      },
+      {
+        id: 91,
+        category: "電腦視覺",
+        type: "single",
+        text: "AI 解決方案協助攝影師取得更佳人像相片，提供曝光、雜訊與遮蔽回饋。這是哪一項臉部功能？",
+        options: { A: "分析", B: "偵測", C: "辨識" },
+        answer: ["A"],
+        explanation: "曝光、雜訊、遮蔽等品質回饋屬於臉部分析。"
+      },
+      {
+        id: 92,
+        category: "電腦視覺",
+        type: "multi",
+        text: "使用電腦視覺可執行下列哪兩項工作？",
+        options: { A: "偵測影像中的色彩配置", B: "將文字翻譯為不同語言", C: "擷取關鍵詞組", D: "預測股票價格", E: "偵測影像中的商標" },
+        answer: ["A", "E"],
+        explanation: "色彩配置與商標偵測都是影像分析能力；翻譯與關鍵詞組屬於語言，股票價格是預測/ML。"
+      },
+      {
+        id: 93,
+        category: "電腦視覺",
+        type: "multi",
+        text: "在哪兩種情況可以使用 Azure AI 文件智慧服務？",
+        options: { A: "從發票中擷取發票號碼", B: "根據收據辨識零售商", C: "在目錄中尋找產品影像", D: "將表格從法文翻譯成英文" },
+        answer: ["A", "B"],
+        explanation: "發票與收據都是文件智慧的典型預建模型情境。"
+      },
+      {
+        id: 94,
+        category: "電腦視覺",
+        type: "single",
+        text: "建置工具處理零售商店影像，以識別競爭對手產品，且必須使用公司提供的影像來定型。應使用哪一項 Azure 認知服務？",
+        options: { A: "Azure AI 文件智慧服務", B: "Azure AI 電腦視覺", C: "臉部", D: "Azure AI 自訂視覺" },
+        answer: ["D"],
+        explanation: "關鍵字是使用公司提供的影像定型，應選 Azure AI 自訂視覺。"
+      },
+      {
+        id: 95,
+        category: "電腦視覺",
+        type: "single",
+        text: "下列哪項服務可用於擷取駕照上的資訊以填入資料庫中？",
+        options: { A: "Azure AI 電腦視覺", B: "交談語言理解", C: "Azure AI 自訂視覺", D: "Azure AI 文件智慧服務" },
+        answer: ["D"],
+        explanation: "駕照是結構化證件文件，擷取欄位資訊應使用文件智慧服務。"
+      },
+      {
+        id: 96,
+        category: "電腦視覺",
+        type: "single",
+        text: "哪一項 Azure 認知服務可用來找出包含敏感性資訊的文件？",
+        options: { A: "Azure AI 電腦視覺", B: "Azure AI 文件智慧服務", C: "交談語言理解" },
+        answer: ["B"],
+        explanation: "題目聚焦文件中的資訊擷取與辨識，應選 Azure AI 文件智慧服務。"
+      },
+      {
+        id: 97,
+        category: "電腦視覺",
+        type: "single",
+        text: "電腦視覺功能可部署來做什麼？",
+        options: { A: "為網站部署文字聊天機器人", B: "識別線上商店的異常客戶行為", C: "將臉部辨識功能整合到應用程式", D: "建議對內送電子郵件的自動化回覆" },
+        answer: ["C"],
+        explanation: "臉部辨識屬於電腦視覺相關能力。"
+      },
+      {
+        id: 98,
+        category: "電腦視覺",
+        type: "single",
+        text: "需要建置一個會建立影像描述的應用程式。應使用哪一項服務？",
+        options: { A: "Azure OpenAI 服務", B: "Azure AI 視覺", C: "交談語言理解 (CLU)", D: "Azure Machine Learning" },
+        answer: ["B"],
+        explanation: "建立影像描述是 Azure AI 視覺的影像分析能力。"
+      },
+      {
+        id: 99,
+        category: "電腦視覺",
+        type: "single",
+        text: "需要建立一個模型，為個人數位相片加上標籤。應使用哪一項 Azure AI 服務？",
+        options: { A: "Azure AI 電腦視覺", B: "Azure AI 自訂視覺", C: "Azure AI 文件智慧服務", D: "Azure AI 語言" },
+        answer: ["A"],
+        explanation: "為一般個人數位相片加標籤可使用 Azure AI 電腦視覺的預建影像分析。"
+      },
+      {
+        id: 100,
+        category: "電腦視覺",
+        type: "single",
+        text: "Azure AI 自訂視覺模型從共 100 張包含柳橙的影像中，正確識別 70 張包含柳橙的影像。這表示 70% 的哪一項計量？",
+        options: { A: "平均精確率", B: "精確率", C: "召回率" },
+        answer: ["C"],
+        explanation: "實際有柳橙的影像中被正確抓到的比例，是召回率。"
+      },
+      {
+        id: 101,
+        category: "電腦視覺",
+        type: "single",
+        text: "使用 Azure AI 文件智慧服務中預建收據模型可以處理的影像大小上限為何？",
+        options: { A: "5 MB", B: "10 MB", C: "50 MB", D: "100 MB" },
+        answer: ["C"],
+        explanation: "教材重點：文件智慧服務預建收據模型的影像大小上限是 50 MB。"
+      },
+      {
+        id: 102,
+        category: "電腦視覺",
+        type: "single",
+        text: "使用 Azure AI 電腦視覺服務可以執行哪一項動作？",
+        options: { A: "識別直播影片中的動物品種", B: "建立訓練影片的繪圖", C: "擷取手寫信件中的資料", D: "擷取文件中的關鍵片語" },
+        answer: ["C"],
+        explanation: "擷取手寫信件中的文字資料是電腦視覺/OCR 能力。"
+      },
+      {
+        id: 103,
+        category: "電腦視覺",
+        type: "single",
+        text: "需要實作一套預先建置的解決方案以識別數位相片中的知名品牌。應使用哪一個 Azure 服務？",
+        options: { A: "Azure AI 文件智慧服務", B: "Azure AI 電腦視覺", C: "Azure AI 自訂視覺", D: "臉部" },
+        answer: ["B"],
+        explanation: "識別預先建置的知名品牌，應使用 Azure AI 電腦視覺的內建品牌辨識能力。"
+      },
+      {
+        id: 104,
+        category: "自然語言處理",
+        type: "single",
+        text: "下列何種情況應該使用關鍵片語擷取？",
+        options: { A: "將一些文件從英文翻譯成德文", B: "辨識哪些文件提供相同主題的資訊", C: "辨識餐廳的評論為正面或負面", D: "根據音軌為影片產生字幕" },
+        answer: ["B"],
+        explanation: "關鍵片語擷取用來找出文件主題或重要片語，可協助辨識哪些文件談到相同主題。"
+      },
+      {
+        id: 105,
+        category: "自然語言處理",
+        type: "truefalse",
+        text: "具名實體辨識可用來擷取文件字串中的日期與時間。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "日期、時間、人名、組織、地點等都屬於實體辨識常見擷取目標。"
+      },
+      {
+        id: 106,
+        category: "自然語言處理",
+        type: "truefalse",
+        text: "關鍵片語擷取可用來擷取文件字串中的重要片語。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "關鍵片語擷取的用途就是抓出代表文件重點的重要片語。"
+      },
+      {
+        id: 107,
+        category: "自然語言處理",
+        type: "truefalse",
+        text: "關鍵片語擷取可用來擷取文件字串中的所有城市名稱。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "城市名稱是地點實體，應用實體辨識，不是關鍵片語擷取。"
+      },
+      {
+        id: 108,
+        category: "交談式 AI",
+        type: "truefalse",
+        text: "聊天機器人只能使用自訂程式碼來建置。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "聊天機器人可用 Bot Framework、自訂程式碼，也可用 Power Virtual Agents 等低/無程式碼方式建置。"
+      },
+      {
+        id: 109,
+        category: "交談式 AI",
+        type: "truefalse",
+        text: "Azure Bot Service 提供用於裝載交談式機器人的服務。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "Azure Bot Service 可用來裝載並整合交談式機器人。"
+      },
+      {
+        id: 110,
+        category: "交談式 AI",
+        type: "truefalse",
+        text: "使用 Azure Bot Service 建置的機器人可與 Microsoft Teams 使用者交流。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "Azure Bot Service 可連接 Teams、網頁聊天等多種溝通管道。"
+      },
+      {
+        id: 111,
+        category: "自然語言處理",
+        type: "truefalse",
+        text: "服務呼叫 /translate?from=it&to=fr&to=en 會接受英文文字做為輸入並輸出法文和義大利文文字。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "from=it 表示輸入是義大利文，to=fr&to=en 表示輸出法文和英文。"
+      },
+      {
+        id: 112,
+        category: "自然語言處理",
+        type: "truefalse",
+        text: "服務呼叫 /translate?from=en&to=fr&to=it 會接受英文文字做為輸入並輸出法文和義大利文文字。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "from=en 表示輸入英文，to=fr&to=it 表示輸出法文與義大利文。"
+      },
+      {
+        id: 113,
+        category: "自然語言處理",
+        type: "truefalse",
+        text: "翻譯服務可用來將文件由英文翻譯為法文。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "Azure AI 翻譯工具可在不同語言之間轉換文字。"
+      },
+      {
+        id: 114,
+        category: "自然語言處理",
+        type: "single",
+        text: "可以使用哪一種 AI 服務擷取使用者輸入的意圖，例如「稍後請回電」？",
+        options: { A: "Azure 認知搜尋", B: "Azure AI 語音", C: "Azure AI 翻譯工具", D: "Azure AI 語言" },
+        answer: ["D"],
+        explanation: "擷取意圖是交談語言理解 CLU 的能力，屬於 Azure AI 語言。"
+      },
+      {
+        id: 115,
+        category: "自然語言處理",
+        type: "single",
+        text: "自然語言處理可用於下列哪一項？",
+        options: { A: "將 E-Mail 分類為工作郵件或個人郵件", B: "預測未來的租車數", C: "顯示溫度過高時停止工廠作業", D: "預測哪個網站的瀏覽者會執行交易" },
+        answer: ["A"],
+        explanation: "Email 是文字資料，將郵件分類屬於自然語言處理。"
+      },
+      {
+        id: 116,
+        category: "交談式 AI",
+        type: "single",
+        text: "需要建立客戶支援解決方案，支援電話、電子郵件與即時聊天模式管道。應使用哪一種 AI 解決方案？",
+        options: { A: "自然語言處理 (NLP)", B: "聊天機器人", C: "機器學習", D: "電腦視覺" },
+        answer: ["B"],
+        explanation: "多管道客戶支援與互動式問答，最符合聊天機器人。"
+      },
+      {
+        id: 117,
+        category: "自然語言處理",
+        type: "multi",
+        text: "在哪兩種情況中可以使用語音合成解決方案？",
+        options: { A: "使用電話鍵盤輸入信用卡號碼時，由自動語音朗讀輸入號碼", B: "可以用語音與玩家交談的電腦遊戲 AI 角色", C: "為新聞廣播產生即時字幕", D: "從會議錄音中擷取關鍵片語" },
+        answer: ["A", "B"],
+        explanation: "語音合成是文字轉語音；即時字幕是語音轉文字，擷取關鍵片語是文字分析。"
+      },
+      {
+        id: 118,
+        category: "交談式 AI",
+        type: "single",
+        text: "建立自訂問題解答解決方案與使用知識庫回應客戶要求的機器人後，若不新增額外技能，機器人可以執行哪項工作？",
+        options: { A: "同時回答多位使用者的問題", B: "登記客戶購買的商品", C: "為客戶提供退貨授權 (RMA) 號", D: "登記客訴內容" },
+        answer: ["C"],
+        explanation: "依題目答案，問題解答可依知識庫提供預先定義的回覆；登記或寫入資料通常需要額外技能或整合。"
+      },
+      {
+        id: 119,
+        category: "交談式 AI",
+        type: "truefalse",
+        text: "聊天機器人可以支援語音輸入。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "聊天機器人可結合語音服務支援語音輸入。"
+      },
+      {
+        id: 120,
+        category: "交談式 AI",
+        type: "truefalse",
+        text: "每一個溝通管道都需要一個不同聊天機器人。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "一個機器人可以連接多個管道，例如 Teams、Email、網頁聊天。"
+      },
+      {
+        id: 121,
+        category: "交談式 AI",
+        type: "truefalse",
+        text: "聊天機器人可以結合自然語言及受限的回應選項來管理交談程序。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "聊天機器人可以同時使用自然語言理解與按鈕、選單等受限選項。"
+      },
+      {
+        id: 122,
+        category: "自然語言處理",
+        type: "single",
+        text: "網站需要儲存客戶評論英文版，辨識使用者地理位置，並以當地語言展示評論。應使用哪種自然語言處理工作負載？",
+        options: { A: "語言模組化", B: "翻譯", C: "語音辨識", D: "關鍵片語擷取" },
+        answer: ["B"],
+        explanation: "把評論轉成使用者當地語言，核心工作負載是翻譯。"
+      },
+      {
+        id: 123,
+        category: "交談式 AI",
+        type: "multi",
+        text: "要為商務聊天機器人提供內容以回答簡單查詢，哪三種方式可用語言服務的問題解答建立問答文字？",
+        options: { A: "從預先定義的資料來源匯入閒聊內容", B: "手動輸入問題與答案", C: "將機器人連線到 Cortana 頻道，並且用 Cortana 提問", D: "從現有的網頁產生問題與答案", E: "使用 Azure Machine Learning 自動化 ML 定型模型" },
+        answer: ["A", "B", "D"],
+        explanation: "問題解答可匯入閒聊、手動輸入 Q&A，也可從現有網頁產生問答。"
+      },
+      {
+        id: 124,
+        category: "交談式 AI",
+        type: "single",
+        text: "哪個工具可以用來建置使用內建自然語言處理模型的無程式碼應用程式？",
+        options: { A: "Azure Health Bot", B: "Microsoft Bot Framework", C: "Power Virtual Agents" },
+        answer: ["C"],
+        explanation: "Power Virtual Agents 是無程式碼/低程式碼建置機器人的平台。"
+      },
+      {
+        id: 125,
+        category: "自然語言處理",
+        type: "single",
+        text: "識別電話號碼時，會使用哪種類型的 NLP 實體？",
+        options: { A: "規則運算式", B: "Pattern.any", C: "machine-learned", D: "清單" },
+        answer: ["A"],
+        explanation: "電話號碼有固定格式，適合用規則運算式實體。"
+      },
+      {
+        id: 126,
+        category: "交談式 AI",
+        type: "single",
+        text: "有一個 Azure 機器人，要新增常見問題集 FAQ 的支援，應使用哪項 Azure AI 服務？",
+        options: { A: "Azure AI 翻譯工具", B: "Azure AI 語音", C: "Azure AI 語言", D: "Azure AI 文件智慧服務" },
+        answer: ["C"],
+        explanation: "FAQ 支援可用 Azure AI 語言服務的問題解答功能。"
+      },
+      {
+        id: 127,
+        category: "交談式 AI",
+        type: "truefalse",
+        text: "可以使用 Azure AI 語言服務的問題解答查詢 Azure SQL 資料庫。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "問題解答主要使用知識庫內容，不是直接查詢 Azure SQL 資料庫。"
+      },
+      {
+        id: 128,
+        category: "交談式 AI",
+        type: "truefalse",
+        text: "若希望知識庫針對詢問類似問題的不同使用者提供相同答案，應使用 Azure AI 語言服務的問題解答。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "問題解答適合根據知識庫對類似問題提供一致答案。"
+      },
+      {
+        id: 129,
+        category: "交談式 AI",
+        type: "truefalse",
+        text: "Azure AI 語言服務的問題解答可以判斷使用者語句的意圖。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "判斷意圖是 CLU 的工作；問題解答是從知識庫找答案。"
+      },
+      {
+        id: 130,
+        category: "自然語言處理",
+        type: "truefalse",
+        text: "Azure AI 語言服務可以識別文字是以何種語言撰寫。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "語言偵測是 Azure AI 語言服務的常見 NLP 功能。"
+      },
+      {
+        id: 131,
+        category: "自然語言處理",
+        type: "truefalse",
+        text: "Azure AI 語言服務可以偵測文件中的手寫簽名。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "手寫簽名屬於影像/文件視覺處理，不是 Azure AI 語言服務的文字 NLP 功能。"
+      },
+      {
+        id: 132,
+        category: "自然語言處理",
+        type: "truefalse",
+        text: "Azure AI 語言服務可以識別文件中所提及的公司和組織。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "公司和組織屬於具名實體，Azure AI 語言服務可做實體辨識。"
+      },
+      {
+        id: 133,
+        category: "交談式 AI",
+        type: "single",
+        text: "使用 FAQ 頁面建置問題解答機器人後，想新增專業問候語和其他友善回應，應採取什麼措施？",
+        options: { A: "提高回應的信賴等級閾值", B: "啟用主動式學習", C: "新增閒聊", D: "建立多回合問題" },
+        answer: ["C"],
+        explanation: "要讓機器人有問候語和較自然的社交回應，應新增閒聊內容。"
+      },
+      {
+        id: 134,
+        category: "自然語言處理",
+        type: "truefalse",
+        text: "可以使用 Azure AI 語音服務將通話轉譯為文字。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "Azure AI 語音服務支援語音轉文字。"
+      },
+      {
+        id: 135,
+        category: "自然語言處理",
+        type: "truefalse",
+        text: "可以使用 Azure AI 語言服務從通話文字記錄中擷取關鍵實體。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "通話先轉成文字後，可用 Azure AI 語言服務做實體擷取。"
+      },
+      {
+        id: 136,
+        category: "自然語言處理",
+        type: "truefalse",
+        text: "可以使用 Azure AI 語音服務將通話音訊翻譯為其他語言。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "Azure AI 語音服務支援語音翻譯，可將通話音訊翻譯成其他語言。"
+      },
+      {
+        id: 137,
+        category: "生成式 AI",
+        type: "truefalse",
+        text: "OpenAI 的 GPT-3.5 Turbo 模型能將語音轉成文字。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "GPT-3.5 Turbo 是文字生成/聊天模型；語音轉文字應使用 Whisper 或語音服務。"
+      },
+      {
+        id: 138,
+        category: "生成式 AI",
+        type: "truefalse",
+        text: "Azure OpenAI 的內嵌文字模型能依據文字相似性將文字轉換成數值向量。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "Embeddings 會把文字轉為數值向量，用於語意相似度、搜尋與推薦。"
+      },
+      {
+        id: 139,
+        category: "生成式 AI",
+        type: "truefalse",
+        text: "Azure OpenAI 的 DALL-E 模型能根據文字提示產生對應的影像。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "DALL-E 是文字產生影像模型。"
+      },
+      {
+        id: 140,
+        category: "生成式 AI",
+        type: "truefalse",
+        text: "轉換器模型架構中包含編碼器和解碼器兩個區塊。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "Transformer 架構包含 Encoder 與 Decoder 區塊。"
+      },
+      {
+        id: 141,
+        category: "生成式 AI",
+        type: "truefalse",
+        text: "轉換器模型架構中會用到自我注意力。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "Self-Attention 是 Transformer 的核心機制。"
+      },
+      {
+        id: 142,
+        category: "生成式 AI",
+        type: "truefalse",
+        text: "轉換器模型架構中包含加密和解密兩個區塊。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "Transformer 的 Encoder/Decoder 是編碼器/解碼器，不是加密/解密。"
+      },
+      {
+        id: 143,
+        category: "生成式 AI",
+        type: "truefalse",
+        text: "必須自己建置和訓練模型，才能建立符合 Microsoft 責任 AI 準則的解決方案。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "可使用預先訓練模型與 Azure 服務，同樣需要遵循責任 AI 準則。"
+      },
+      {
+        id: 144,
+        category: "生成式 AI",
+        type: "truefalse",
+        text: "Azure OpenAI 使用預先訓練的生成式 AI 模型。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "Azure OpenAI 提供預先訓練的大型生成式 AI 模型。"
+      },
+      {
+        id: 145,
+        category: "生成式 AI",
+        type: "truefalse",
+        text: "開發者可使用自己的資料來微調 Azure OpenAI 模型。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "依你提供的題目答案，此敘述為錯。考試時以題庫答案為準。"
+      },
+      {
+        id: 146,
+        category: "生成式 AI",
+        type: "single",
+        text: "下列何者可以依據使用者所輸入的句子生成文字段落回應？",
+        options: { A: "Azure AI 語言", B: "Azure AI 視覺", C: "Azure OpenAI", D: "Azure Machine Learning" },
+        answer: ["C"],
+        explanation: "生成文字段落回應是 Azure OpenAI GPT 類模型的典型用途。"
+      },
+      {
+        id: 147,
+        category: "生成式 AI",
+        type: "single",
+        text: "想要以文字描述產生宣傳手冊中的卡通插畫，應使用哪個 Azure OpenAI 模型？",
+        options: { A: "GPT-4", B: "GPT-3.5", C: "DALL-E", D: "Codex" },
+        answer: ["C"],
+        explanation: "文字描述產生影像或插畫，應使用 DALL-E。"
+      },
+      {
+        id: 148,
+        category: "生成式 AI",
+        type: "single",
+        text: "在 Microsoft Visual Studio Code 中，哪個延伸模組會使用 OpenAI Codex 模型？",
+        options: { A: "GitHub Copilot", B: "GitHub 原始檔控制", C: "Microsoft 365 Copilot", D: "IntelliSense" },
+        answer: ["A"],
+        explanation: "GitHub Copilot 是程式碼輔助工具，題庫中對應 OpenAI Codex。"
+      },
+      {
+        id: 149,
+        category: "生成式 AI",
+        type: "single",
+        text: "在聊天解決方案中使用 Azure OpenAI GPT-3.5 模型時，應設定哪個參數才能生成更多樣化的 Token 回應？",
+        options: { A: "存在懲罰", B: "回應上限", C: "包含過去訊息", D: "停止序列" },
+        answer: ["A"],
+        explanation: "存在懲罰可降低重複並鼓勵模型產生更多樣化內容。"
+      },
+      {
+        id: 150,
+        category: "生成式 AI",
+        type: "single",
+        text: "想依據使用者所輸入的文字提示生成影像，應使用哪個 Azure OpenAI 模型？",
+        options: { A: "GPT-4", B: "GPT-3", C: "DALL-E", D: "Codex" },
+        answer: ["C"],
+        explanation: "文字提示生成影像是 DALL-E 的用途。"
+      },
+      {
+        id: 151,
+        category: "生成式 AI",
+        type: "single",
+        text: "哪一個 Azure OpenAI 模型可用於開發程式碼？",
+        options: { A: "DALL-E", B: "GPT-4-32k", C: "Whisper", D: "microsoft-swinv2-base-patch4-window12-192-22k" },
+        answer: ["B"],
+        explanation: "依題庫答案，開發程式碼選 GPT-4-32k。DALL-E 是影像，Whisper 是語音轉文字。"
+      },
+      {
+        id: 152,
+        category: "生成式 AI",
+        type: "single",
+        text: "以下何者可用來建置為網站創作短篇文章的 AI 模型？",
+        options: { A: "Azure OpenAI Studio", B: "ChatGPT", C: "文件智慧服務工作室", D: "GitHub Copilot" },
+        answer: ["A"],
+        explanation: "依題庫答案，建置網站短篇文章生成模型選 Azure OpenAI Studio。"
+      },
+      {
+        id: 153,
+        category: "生成式 AI",
+        type: "single",
+        text: "哪一個詞彙是用來描述上傳您自己的資料以自訂 Azure OpenAI 模型？",
+        options: { A: "微調", B: "完成", C: "提示工程", D: "基礎知識" },
+        answer: ["A"],
+        explanation: "上傳自己的資料自訂模型稱為微調。"
+      },
+      {
+        id: 154,
+        category: "生成式 AI",
+        type: "multi",
+        text: "轉換器模型架構中的三個階段為何？",
+        options: { A: "物件偵測", B: "下一個 Token 預測", C: "Token 化", D: "內嵌計算", E: "匿名化" },
+        answer: ["B", "C", "D"],
+        explanation: "Transformer 相關流程可記為 Token 化、內嵌計算、下一個 Token 預測。"
+      },
+      {
+        id: 155,
+        category: "生成式 AI",
+        type: "multi",
+        text: "使用 Azure OpenAI 生成式 AI 應用程式可以產生下列哪兩種內容？",
+        options: { A: "音訊", B: "文字", C: "影像", D: "影片" },
+        answer: ["B", "C"],
+        explanation: "依題庫答案，Azure OpenAI 生成式 AI 可產生文字與影像。"
+      },
+      {
+        id: 156,
+        category: "生成式 AI",
+        type: "multi",
+        text: "使用 Azure OpenAI DALL-E 模型可以執行下列哪兩項任務？",
+        options: { A: "偵測影像中的物件", B: "建立影像", C: "修改影像", D: "光學字元辨識 (OCR)", E: "產生影像的標題" },
+        answer: ["B", "C"],
+        explanation: "DALL-E 可建立與修改影像，不是物件偵測或 OCR。"
+      },
+      {
+        id: 157,
+        category: "生成式 AI",
+        type: "multi",
+        text: "想要呼叫 Azure OpenAI 服務，可以使用下列哪兩個工具？",
+        options: { A: "Azure REST API", B: "適用於 JavaScript 的 Azure SDK", C: "適用於 Python 的 Azure SDK", D: "Azure 命令行介面 (CLI)" },
+        answer: ["A", "C"],
+        explanation: "依題庫答案，可使用 Azure REST API 與適用於 Python 的 Azure SDK 呼叫 Azure OpenAI。"
+      },
+      {
+        id: 158,
+        category: "生成式 AI",
+        type: "multi",
+        text: "使用 Azure OpenAI GPT-3.5 LLM 回答技術性問題的聊天機器人，下列哪兩個敘述正確？",
+        options: { A: "該聊天機器人能適切地執行醫療診斷", B: "使用基礎知識資料可以限制聊天機器人的輸出", C: "該聊天機器人可能會使用到不準確的資料做出回應", D: "該聊天機器人提供的資料會一律準確" },
+        answer: ["B", "C"],
+        explanation: "Grounding 可限制輸出；LLM 仍可能產生不準確內容，不適合高風險診斷。"
+      },
+      {
+        id: 159,
+        category: "生成式 AI",
+        type: "multi",
+        text: "可以使用哪兩個資源來分析程式碼並產生程式碼函式的說明和程式碼註解？",
+        options: { A: "Azure OpenAI DALL-E 模型", B: "Azure OpenAI Whisper 模型", C: "Azure OpenAI GPT-4 模型", D: "GitHub Copilot 服務" },
+        answer: ["C", "D"],
+        explanation: "GPT-4 與 GitHub Copilot 可用於程式碼分析、說明與註解。"
+      },
+      {
+        id: 160,
+        category: "生成式 AI",
+        type: "single",
+        text: "如何才能確保 Azure OpenAI 模型會產生包含最近事件的準確回應？",
+        options: { A: "新增基礎知識資料", B: "新增訓練資料", C: "新增小樣本學習", D: "修改系統訊息" },
+        answer: ["A"],
+        explanation: "要讓模型回答包含最近事件的準確內容，應加入基礎知識資料 Grounding。"
+      },
+      {
+        id: 161,
+        category: "責任 AI",
+        type: "truefalse",
+        text: "提供信用貸款申請結果的解釋，是 Microsoft 負責任 AI 透明度原則的一個示例。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "能解釋決策原因、讓人理解 AI 判斷依據，屬於透明度。"
+      },
+      {
+        id: 162,
+        category: "責任 AI",
+        type: "truefalse",
+        text: "根據傷情確定保險理賠優先順序的鑑別分類機器人，是 Microsoft 負責任 AI 可靠性和安全性原則的一個示例。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "此題源將醫療/理賠優先順序的穩定安全判斷歸為可靠性和安全性。"
+      },
+      {
+        id: 163,
+        category: "責任 AI",
+        type: "truefalse",
+        text: "針對不同銷售區域提供不同價格的 AI 解決方案，是 Microsoft 負責任 AI 包容性原則的一個示例。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "包容性重點是讓不同使用者群體都能使用系統，不是區域差別定價。"
+      },
+      {
+        id: 164,
+        category: "工作負載",
+        type: "truefalse",
+        text: "基於歷史數據預測房價是異常偵測的一個示例。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["B"],
+        explanation: "預測房價是數值預測，屬於迴歸，不是異常偵測。"
+      },
+      {
+        id: 165,
+        category: "工作負載",
+        type: "truefalse",
+        text: "通過查找與通常模式的偏差來識別可疑的登錄，是異常偵測的一個示例。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "異常偵測就是找出偏離正常模式的不尋常事件，例如可疑登入。"
+      },
+      {
+        id: 166,
+        category: "工作負載",
+        type: "truefalse",
+        text: "根據患者的病史預測患者是否會患糖尿病，是異常偵測的一個示例。",
+        options: { A: "正確", B: "錯誤" },
+        answer: ["A"],
+        explanation: "依你提供的題源答案加入為正確；但按常見 AI-900 觀念，這類「是否」預測通常也會被視為分類題，建議考前再核對來源。"
+      },
+      {
+        id: 167,
+        category: "工作負載",
+        type: "single",
+        text: "將 AI 工作負載類型與方案配對：自動聊天以回答有關退款和兌換的問題。",
+        options: { A: "異常偵測", B: "交談式 AI", C: "自然語言處理", D: "電腦視覺" },
+        answer: ["B"],
+        explanation: "自動聊天、回答退款兌換問題，是交談式 AI / 聊天機器人的情境。"
+      },
+      {
+        id: 168,
+        category: "工作負載",
+        type: "single",
+        text: "將 AI 工作負載類型與方案配對：預測下個月的玩具銷售。",
+        options: { A: "異常偵測", B: "電腦視覺", C: "機器學習（迴歸）", D: "自然語言處理" },
+        answer: ["C"],
+        explanation: "銷售數量是數值預測，屬於機器學習中的迴歸。"
+      },
+      {
+        id: 169,
+        category: "工作負載",
+        type: "single",
+        text: "將 AI 工作負載類型與方案配對：預測社交媒體帖子的情緒。",
+        options: { A: "異常偵測", B: "電腦視覺", C: "機器學習（迴歸）", D: "自然語言處理" },
+        answer: ["D"],
+        explanation: "判斷文字情緒是 NLP 的情感分析。"
+      },
+      {
+        id: 170,
+        category: "工作負載",
+        type: "single",
+        text: "將 AI 工作負載類型與方案配對：確定評論是正面還是負面的。",
+        options: { A: "異常偵測", B: "交談式 AI", C: "自然語言處理", D: "電腦視覺" },
+        answer: ["C"],
+        explanation: "評論正負面分析是自然語言處理。"
+      },
+      {
+        id: 171,
+        category: "工作負載",
+        type: "single",
+        text: "將 AI 工作負載類型與方案配對：確定照片是否包含某人。",
+        options: { A: "異常偵測", B: "交談式 AI", C: "自然語言處理", D: "電腦視覺" },
+        answer: ["D"],
+        explanation: "照片與人物偵測屬於電腦視覺。"
+      },
+      {
+        id: 172,
+        category: "工作負載",
+        type: "single",
+        text: "將 AI 工作負載類型與方案配對：識別手寫字母。",
+        options: { A: "異常偵測", B: "電腦視覺", C: "機器學習（迴歸）", D: "自然語言處理" },
+        answer: ["B"],
+        explanation: "手寫字母來自影像，識別它屬於電腦視覺/OCR。"
+      },
+      {
+        id: 173,
+        category: "工作負載",
+        type: "single",
+        text: "將 AI 工作負載類型與方案配對：識別欺詐性信用卡支付。",
+        options: { A: "異常偵測", B: "電腦視覺", C: "機器學習（迴歸）", D: "自然語言處理" },
+        answer: ["A"],
+        explanation: "詐欺交易通常是找出偏離正常消費模式的可疑行為，屬於異常偵測。"
+      },
+      {
+        id: 174,
+        category: "工作負載",
+        type: "single",
+        text: "有以文本形式儲存的保險理賠報告，需要從報告中提取關鍵術語來生成摘要。應使用哪種類型的 AI 工作負載？",
+        options: { A: "異常偵測", B: "自然語言處理", C: "電腦視覺", D: "對話式 AI" },
+        answer: ["B"],
+        explanation: "文字報告、關鍵術語與摘要都屬於自然語言處理。"
+      },
+      {
+        id: 175,
+        category: "責任 AI",
+        type: "single",
+        text: "下列何者不適用於 Microsoft 負責任 AI 的指導原則？",
+        options: { A: "包容性", B: "果斷性", C: "可靠性和安全性", D: "公平性" },
+        answer: ["B"],
+        explanation: "Microsoft 負責任 AI 原則包含公平性、可靠性和安全性、隱私和安全性、包容性、透明度、權責性；不包含果斷性。"
+      },
+      {
+        id: 176,
+        category: "責任 AI",
+        type: "single",
+        text: "根據哪項 Microsoft 負責任 AI 指導原則，AI 系統不應反映用於訓練系統的資料集偏差？",
+        options: { A: "權責性", B: "包容性", C: "公平性", D: "透明度" },
+        answer: ["C"],
+        explanation: "避免資料偏差造成歧視或不公平結果，是公平性。"
+      },
+      {
+        id: 177,
+        category: "責任 AI",
+        type: "single",
+        text: "為自動駕駛汽車開發 AI 系統時，哪項 Microsoft 負責任 AI 原則可確保系統在使用壽命內持續運行？",
+        options: { A: "公平性", B: "可靠性和安全性", C: "權責性", D: "包容性" },
+        answer: ["B"],
+        explanation: "自動駕駛與生命週期內穩定安全運作，對應可靠性和安全性。"
+      },
+      {
+        id: 178,
+        category: "責任 AI",
+        type: "single",
+        text: "將 Microsoft 負責任 AI 原則與描述配對：為消費者提供有關其數據的收集、使用和存儲的資訊和控制。",
+        options: { A: "包容性", B: "權責性", C: "公平性", D: "隱私和安全性" },
+        answer: ["D"],
+        explanation: "個人資料的收集、使用、儲存與控制，屬於隱私和安全性。"
+      },
+      {
+        id: 179,
+        category: "責任 AI",
+        type: "single",
+        text: "將 Microsoft 負責任 AI 原則與描述配對：實施過程以確保 AI 系統所做的決定可以被人類推翻。",
+        options: { A: "包容性", B: "權責性", C: "公平性", D: "隱私和安全性" },
+        answer: ["B"],
+        explanation: "有人能監督、介入與對 AI 決策負責，屬於權責性。"
+      },
+      {
+        id: 180,
+        category: "責任 AI",
+        type: "single",
+        text: "將 Microsoft 負責任 AI 原則與描述配對：系統不得基於性別、種族或年齡產生歧視。",
+        options: { A: "透明度", B: "可靠性和安全性", C: "公平性", D: "隱私和安全性" },
+        answer: ["C"],
+        explanation: "避免基於性別、種族、年齡等因素產生歧視，是公平性。"
+      },
+      {
+        id: 181,
+        category: "責任 AI",
+        type: "single",
+        text: "將 Microsoft 負責任 AI 原則與描述配對：只有已核准使用者可以看見個人資料。",
+        options: { A: "透明度", B: "可靠性和安全性", C: "公平性", D: "隱私和安全性" },
+        answer: ["D"],
+        explanation: "限制個人資料只有授權者可見，屬於隱私和安全性。"
+      },
+      {
+        id: 182,
+        category: "責任 AI",
+        type: "single",
+        text: "將 Microsoft 負責任 AI 原則與描述配對：自動決策程序必須加以記錄，以便已核准使用者可以識別決策制定原因。",
+        options: { A: "透明度", B: "可靠性和安全性", C: "公平性", D: "隱私和安全性" },
+        answer: ["A"],
+        explanation: "記錄決策流程、能理解決策原因，屬於透明度。"
+      },
+      {
+        id: 183,
+        category: "責任 AI",
+        type: "single",
+        text: "將 Microsoft 負責任 AI 原則與描述配對：確保 AI 系統按照最初的設計運行、對意外情況作出回應，並抵制有害操作。",
+        options: { A: "權責性", B: "可靠性和安全性", C: "公平性", D: "隱私和安全性" },
+        answer: ["B"],
+        explanation: "穩定照設計運作、處理意外情況並抵抗有害操作，屬於可靠性和安全性。"
+      },
+      {
+        id: 184,
+        category: "責任 AI",
+        type: "single",
+        text: "正在建構 AI 系統。應包括哪項任務來確保服務符合 Microsoft 負責任 AI 的透明度原則？",
+        options: { A: "啟用自動縮放以確保服務根據需求進行擴展", B: "確保所有視覺物件都關聯有可由螢幕閱讀器讀取的文本", C: "確保訓練數據集能夠代表總體", D: "提供文檔以幫助開發人員調試代碼" },
+        answer: ["D"],
+        explanation: "文件與偵錯支援能提高可理解性，對應透明度。"
+      },
+      {
+        id: 185,
+        category: "責任 AI",
+        type: "single",
+        text: "正在設計一個授予所有人權限的 AI 系統，包括有聽覺、視覺和其他障礙的人。這是哪項 Microsoft 負責任 AI 原則？",
+        options: { A: "包容性", B: "權責性", C: "可靠性和安全性", D: "公平性" },
+        answer: ["A"],
+        explanation: "讓不同能力與需求的使用者都能使用系統，屬於包容性。"
+      },
+      {
+        id: 186,
+        category: "責任 AI",
+        type: "single",
+        text: "公司探索如何在智慧家居設備中運用語音辨識技術，希望甄別可能無意中遺漏特定使用者群的所有障礙。這是哪項 Microsoft 負責任 AI 原則？",
+        options: { A: "權責性", B: "公平性", C: "隱私和安全性", D: "包容性" },
+        answer: ["D"],
+        explanation: "找出可能被遺漏的使用者群與使用障礙，屬於包容性。"
+      },
+      {
+        id: 187,
+        category: "責任 AI",
+        type: "single",
+        text: "處理提供給 AI 系統的異常值或缺失值，是考慮 Microsoft 負責任 AI 的哪項原則？",
+        options: { A: "包容性", B: "隱私和安全性", C: "可靠性和安全性", D: "透明度" },
+        answer: ["D"],
+        explanation: "依你提供的題源答案加入為透明度；但按常見 AI-900 觀念，異常值或缺失值通常對應可靠性和安全性，建議考前再核對來源。"
+      },
+      {
+        id: 188,
+        category: "責任 AI",
+        type: "single",
+        text: "設計 AI 系統評估是否應批准貸款時，用於決策的因素應該可以解釋。這是哪項 Microsoft 負責任 AI 原則？",
+        options: { A: "包容性", B: "隱私和安全性", C: "透明度", D: "公平性" },
+        answer: ["D"],
+        explanation: "依你提供的題源答案加入為公平性；但「因素可解釋」通常對應透明度，建議考前再核對來源。"
+      }
+    ];
+
+    const addImportedQuestions = (items) => {
+      questions.push(...items.map(([id, category, type, text, answer, explanation, options]) => ({
+        id,
+        category,
+        type,
+        text,
+        options: options || { A: "正確", B: "錯誤" },
+        answer: Array.isArray(answer) ? answer : [answer],
+        explanation
+      })));
+    };
+
+    addImportedQuestions([
+      [189, "自然語言處理", "truefalse", `監控在線服務評論中的猥褻語言是自然語言處理的一個示例。`, "A", `評論文字中的不雅或猥褻語言偵測屬於文字分析/NLP。`],
+      [190, "自然語言處理", "truefalse", `在圖像中識別品牌標識是自然語言處理的一個範例。`, "B", `圖像中的品牌標誌屬於電腦視覺，不是 NLP。`],
+      [191, "自然語言處理", "truefalse", `監控公共新聞網站對產品的負面報導是自然語言處理的一個示例。`, "A", `分析新聞文字是否負面，是 NLP 的情感分析/文字分析。`],
+      [192, "自然語言處理", "truefalse", `文字分析服務可以識別文本是用哪種語言編寫的。`, "A", `語言偵測是文字分析/Azure AI 語言的功能。`],
+      [193, "自然語言處理", "truefalse", `文字分析服務可以檢測文檔中的手寫簽名。`, "B", `手寫簽名屬於影像或文件視覺處理，不是文字分析服務。`],
+      [194, "自然語言處理", "truefalse", `文字分析服務可以確定文檔中提到的公司和組織。`, "A", `公司與組織是具名實體，文字分析可透過實體辨識找出。`],
+      [195, "自然語言處理", "truefalse", `您可以使用文字翻譯服務進行不同語言之間的文本翻譯。`, "A", `文字翻譯服務的核心用途就是文字翻譯。`],
+      [196, "自然語言處理", "truefalse", `您可以使用文字翻譯服務來檢測給定文本的語言。`, "B", `依此題源答案，語言偵測歸在文字分析/語言服務，不是文字翻譯服務。`],
+      [197, "自然語言處理", "truefalse", `您可以使用文字翻譯服務將有聲語音轉錄為文字。`, "B", `語音轉文字應使用語音服務，不是文字翻譯。`],
+      [198, "自然語言處理", "truefalse", `您可以使用文字分析服務從通話記錄中提取關鍵實體。`, "A", `通話先轉成文字後，可用文字分析做實體擷取。`],
+      [199, "自然語言處理", "truefalse", `您可以使用語音服務將通話音訊翻譯為其他語言。`, "A", `語音服務支援語音翻譯。`],
+      [200, "自然語言處理", "truefalse", `您可以使用語音服務將通話轉錄為文字。`, "A", `語音服務支援 Speech to Text。`],
+      [201, "自然語言處理", "single", `以下何種描述可用於情境自然語言處理？`, "A", `電子郵件是文字資料，將郵件分類屬於 NLP。`, { A: `將電子郵件分為工作相關郵件或個人郵件`, B: `預測未來租車的數量`, C: `預測哪些網站訪問者將進行交易`, D: `當記錄到極高溫度時，停止工廠內的某個過程` }],
+      [202, "自然語言處理", "single", `在哪種情況下您應該使用關鍵片語擷取？`, "A", `關鍵片語擷取用來找出文件主題與重要片語。`, { A: `確定哪些文檔提供了有關相同主題的資訊`, B: `判別餐廳評價是正面的還是負面的`, C: `基於音軌生成視頻字幕`, D: `將一組文檔從英語翻譯為德語` }],
+      [203, "自然語言處理", "single", `在您的車裡使用語音命令打開收音機並獲知方向。這是何種範例？`, "A", `車內語音命令與方向查詢屬於個人數位助理情境。`, { A: `個人數位助理`, B: `聊天機器人`, C: `文字翻譯` }],
+      [204, "自然語言處理", "single", `在會上發言時，您的演講會被轉譯成供觀眾觀看的字幕。這是哪方面的範例？`, "B", `把語音轉成字幕是語音辨識。`, { A: `情感分析`, B: `語音辨識`, C: `語音合成`, D: `翻譯` }],
+      [205, "自然語言處理", "single", `在語音服務中使用文本轉語音時，要獲得最類似人類的結果，應該使用？`, "D", `依題源答案選標準語音。`, { A: `較快語速`, B: `較長停頓`, C: `中性語音`, D: `標準語音` }],
+      [206, "自然語言處理", "single", `將 NLP 工作負載與方案配對：返回翻譯為指定目標語言的文本。`, "A", `依題源答案加入；此題選項未列出「翻譯」，考前建議再核對原題。`, { A: `實體辨識`, B: `語言建模`, C: `關鍵片語擷取`, D: `情感分析` }],
+      [207, "自然語言處理", "single", `將 NLP 工作負載與方案配對：按正負尺度評估文本。`, "D", `正負尺度評估是情感分析。`, { A: `實體辨識`, B: `語言建模`, C: `關鍵片語擷取`, D: `情感分析` }],
+      [208, "自然語言處理", "single", `將 NLP 工作負載與方案配對：從文本中提取人員、地點和組織。`, "A", `人員、地點、組織是實體辨識。`, { A: `實體辨識`, B: `語言建模`, C: `關鍵片語擷取`, D: `情感分析` }],
+      [209, "自然語言處理", "single", `您可以使用哪種 AI 服務來解釋使用者輸入，例如「稍後再打給我」的含義？`, "A", `理解使用者意圖屬於語言理解。`, { A: `語言理解（LUIS）`, B: `文字翻譯`, C: `語音`, D: `文字分析` }],
+      [210, "自然語言處理", "single", `分析客戶評論並確定每個評論的正面或負面影響，這是哪種 NLP 工作負載？`, "D", `判斷正面或負面是情感分析。`, { A: `關鍵片語擷取`, B: `實體辨識`, C: `語言偵測`, D: `情感分析` }],
+      [211, "自然語言處理", "single", `正在 Azure 中開發聊天機器人解決方案。應使用哪種服務來確定用戶的意圖？`, "C", `判斷意圖是語言理解/CLU 的工作。`, { A: `語音`, B: `QnA Maker`, C: `語言理解（LUIS）`, D: `文字翻譯` }],
+      [212, "自然語言處理", "single", `使用文字分析服務，需確定文件集合中的主要討論點。應使用哪種 NLP？`, "B", `主要討論點或主題通常用關鍵片語擷取。`, { A: `實體辨識`, B: `關鍵片語擷取`, C: `語言偵測`, D: `情感分析` }],
+      [213, "自然語言處理", "single", `文字分析 API 方案：根據支援票證文本了解客戶的不安程度。`, "D", `了解不安程度是情感分析。`, { A: `實體辨識`, B: `關鍵片語擷取`, C: `語言偵測`, D: `情感分析` }],
+      [214, "自然語言處理", "single", `文字分析 API 方案：從支援票證中提取關鍵日期。`, "A", `日期是實體，應使用實體辨識。`, { A: `實體辨識`, B: `關鍵片語擷取`, C: `語言偵測`, D: `情感分析` }],
+      [215, "自然語言處理", "single", `文字分析 API 方案：總結支援票證中的重要資訊。`, "B", `依題源答案加入；重要資訊/主題常對應關鍵片語擷取。`, { A: `實體辨識`, B: `關鍵片語擷取`, C: `語言偵測`, D: `情感分析` }],
+      [216, "自然語言處理", "single", `需要生成能大聲朗讀配方說明的應用，支援視力不佳的使用者。應使用哪種服務？`, "A", `大聲朗讀文字是文字轉語音，屬於語音服務。`, { A: `語音`, B: `文字分析`, C: `文字翻譯`, D: `語言理解（LUIS）` }],
+      [217, "自然語言處理", "single", `需要透過一系列語言發布公司的新聞稿。應使用哪種服務？`, "C", `將新聞稿轉成多種語言，應使用文字翻譯。`, { A: `語言理解（LUIS）`, B: `文字分析`, C: `文字翻譯`, D: `語音` }],
+      [218, "自然語言處理", "single", `LUIS 音樂節應用中，「主舞台上正在演哪一幕？」是哪種類型元素的示例？`, "A", `使用者實際說出的句子是話語 Utterance。`, { A: `話語`, B: `領域`, C: `實體`, D: `意向` }],
+      [219, "自然語言處理", "single", `聊天機器人需根據使用者文字輸入接受客戶訂單、擷取支援文件、擷取訂單狀態更新。應使用哪種 NLP？`, "A", `依題源答案加入；此類任務常涉及理解意圖與擷取實體，考前建議核對原題。`, { A: `具名實體辨識`, B: `情感分析`, C: `翻譯`, D: `語言模組化` }],
+      [220, "自然語言處理", "single", `有 100 部沒有音訊的教學影片，每部影片都有腳本。需根據腳本產生旁白音訊檔案。應使用哪種工作負載？`, "A", `根據文字腳本產生語音，是語音合成。`, { A: `語音合成`, B: `語音辨識`, C: `語言模組化`, D: `翻譯` }],
+      [221, "自然語言處理", "single", `使用文字分析服務，需確定某些文件中的主要話題。應使用哪種 NLP？`, "C", `主要話題/重要片語，對應關鍵片語擷取。`, { A: `實體辨識`, B: `語言偵測`, C: `關鍵片語擷取`, D: `情感分析` }],
+      [222, "自然語言處理", "single", `為電子商務建置語言理解模型，需偵測超出模型預定範圍的語句。應採取什麼措施？`, "D", `超出範圍的語句應加入「無」意圖。`, { A: `建立預先建置工作實體`, B: `建立新的模型`, C: `匯出模型`, D: `將語句新增至［無］意圖` }],
+      [223, "交談式 AI", "single", `__________ 可使用自然語言來查詢知識庫。`, "C", `QnA Maker 可用自然語言查詢知識庫並回覆答案。`, { A: `Azure 儲存體`, B: `Language Understanding（LUIS）`, C: `QnA Maker`, D: `語音` }],
+      [224, "自然語言處理", "single", `__________ 可進行語音轉換文字的即時轉錄。`, "D", `即時語音轉文字屬於語音服務。`, { A: `Azure 儲存體`, B: `Language Understanding（LUIS）`, C: `QnA Maker`, D: `語音` }],
+      [225, "自然語言處理", "multi", `在哪兩種情況下可以使用語音識別？`, ["A", "C"], `語音識別是語音轉文字，可用於會議記錄與字幕。`, { A: `製作通話或會議的記錄`, B: `為火車站創建自動廣播系統`, C: `為錄製或直播視頻提供隱藏式字幕`, D: `一種能大聲朗讀短信的車載系統` }],
+
+      [226, "電腦視覺", "truefalse", `自訂視覺服務可用於檢測圖像中的物件。`, "A", `Custom Vision 可建立自訂物件偵測模型。`],
+      [227, "電腦視覺", "truefalse", `自訂視覺服務要求您自行提供數據來訓練模型。`, "A", `Custom Vision 的重點是使用自己的影像資料定型模型。`],
+      [228, "電腦視覺", "truefalse", `自訂視覺服務可用於分析視頻檔。`, "B", `Custom Vision 主要處理影像分類與物件偵測，不是影片分析服務。`],
+      [229, "電腦視覺", "truefalse", `在自訂視覺服務中創建物件偵測模型時，必須選擇分類類型「多標籤」或「多類」。`, "B", `多標籤/多類是分類模型概念，物件偵測是另一類專案。`],
+      [230, "電腦視覺", "truefalse", `在自訂視覺服務中創建物件偵測模型時，可以從一組預定義的領域中進行選擇。`, "A", `Custom Vision 建立專案時可選擇領域。`],
+      [231, "電腦視覺", "truefalse", `您可以在自訂視覺服務中創建物件偵測模型，以查找內容在圖像中的位置。`, "A", `物件偵測的核心就是找出物件位置。`],
+      [232, "電腦視覺", "single", `使用無人機識別作物行之間雜草的生長位置，以發送清除雜草的指令。這是哪種類型的電腦視覺範例？`, "A", `標出雜草生長區域屬於場景/語意分割。`, { A: `場景分割`, B: `光學字元識別（OCR）`, C: `物件偵測` }],
+      [233, "電腦視覺", "single", `臉部辨識任務配對：「所有人臉都相互從屬嗎？」`, "A", `將未知人臉按相似性分組，是群組。`, { A: `群組`, B: `相似性`, C: `識別`, D: `驗證` }],
+      [234, "電腦視覺", "single", `臉部辨識任務配對：「這個人看起來像其他人嗎？」`, "B", `查找相似人臉是相似性。`, { A: `群組`, B: `相似性`, C: `識別`, D: `驗證` }],
+      [235, "電腦視覺", "single", `臉部辨識任務配對：「這兩張照片的臉是否屬於同一人？」`, "D", `比對兩張臉是否同一人是驗證。`, { A: `群組`, B: `相似性`, C: `識別`, D: `驗證` }],
+      [236, "電腦視覺", "single", `臉部辨識任務配對：「這群人中哪一個是這個人？」`, "C", `從已知人員中找出是誰，是識別。`, { A: `群組`, B: `相似性`, C: `識別`, D: `驗證` }],
+      [237, "電腦視覺", "single", `電腦視覺工作負載配對：在圖像中找到車輛。`, "B", `找車輛位置是物件偵測。`, { A: `臉部辨識`, B: `物件偵測`, C: `影像分類`, D: `光學字元識別（OCR）` }],
+      [238, "電腦視覺", "single", `電腦視覺工作負載配對：從電影海報中提取電影片名。`, "D", `從海報讀出文字是 OCR。`, { A: `臉部辨識`, B: `物件偵測`, C: `影像分類`, D: `光學字元識別（OCR）` }],
+      [239, "電腦視覺", "single", `電腦視覺工作負載配對：識別圖像中的名人。`, "C", `依題源答案歸為影像分類；若題目強調特定人臉資料庫，也可能考臉部辨識。`, { A: `臉部辨識`, B: `物件偵測`, C: `影像分類`, D: `光學字元識別（OCR）` }],
+      [240, "電腦視覺", "single", `可以使用何種服務透過自己的影像來訓練物件偵測模型？`, "B", `使用自己的影像訓練物件偵測模型是自訂視覺。`, { A: `電腦視覺`, B: `自訂視覺`, C: `表單辨識器`, D: `影片索引器` }],
+      [241, "電腦視覺", "single", `處理賽跑照片時，需要讀取跑步者襯衫上的數字來識別照片中的跑步者。應使用哪種類型的電腦視覺？`, "C", `讀取衣服上的數字是 OCR。`, { A: `臉部辨識`, B: `語意分割`, C: `光學字元辨識（OCR）`, D: `物件偵測` }],
+      [242, "電腦視覺", "single", `需要為員工開發移動應用，以便出差時掃描和存儲費用。應使用哪種類型的電腦視覺？`, "D", `掃描費用收據通常需讀取文字資訊，題源答案為 OCR。`, { A: `影像分類`, B: `物件偵測`, C: `語意分割`, D: `光學字元識別（OCR）` }],
+      [243, "電腦視覺", "single", `應使用哪種服務從掃描文件中自動提取文本、鍵/值對和表資料？`, "C", `表單辨識器/文件智慧可從文件中抽取文字、鍵值對與表格。`, { A: `自訂視覺`, B: `墨蹟識別器`, C: `表單辨識器`, D: `文字分析` }],
+      [244, "電腦視覺", "single", `慈善活動需在推特發布戴墨鏡照片，確保照片包含一張或兩張人臉且至少一人戴墨鏡。應使用什麼分析圖像？`, "C", `依題源答案加入；概念上偵測臉部與配件通常是人臉服務的偵測操作，建議核對原題。`, { A: `電腦視覺服務中的「描述圖像」操作`, B: `人臉服務中的「檢測」操作`, C: `人臉服務中的「驗證」操作`, D: `電腦視覺服務中的「分析圖像」操作` }],
+      [245, "電腦視覺", "single", `從收據中提取小計和合計是何種服務的功能？`, "B", `收據欄位擷取是表單辨識器/文件智慧。`, { A: `自訂視覺`, B: `表單辨識器`, C: `墨蹟識別器`, D: `文字分析` }],
+      [246, "電腦視覺", "single", `可以部署電腦視覺功能以便做什麼？`, "C", `臉部辨識是電腦視覺能力。`, { A: `為某網站開發一個基於文本的聊天機器人`, B: `識別網上商店的異常顧客行為`, C: `將臉部辨識功能集成到某個應用中`, D: `建議自動回覆收到的電子郵件` }],
+      [247, "電腦視覺", "single", `傳回指示影像中車輛位置的邊界框，是哪方面的範例？`, "B", `邊界框與位置是物件偵測。`, { A: `影像分類`, B: `物件偵測`, C: `光學字元識別（OCR）`, D: `語意分割` }],
+      [248, "工作負載", "single", `瓶子回收機必須自動識別形狀正確的瓶子並拒收其他物品。應使用哪種類型的 AI 工作負載？`, "A", `辨識瓶子形狀是影像判斷，屬於電腦視覺。`, { A: `電腦視覺`, B: `交談式 AI`, C: `異常偵測`, D: `自然語言處理` }],
+      [249, "電腦視覺", "single", `需要生成社交媒體圖像標記解決方案，以便自動標記朋友圖像。應使用哪種服務？`, "A", `自動標記朋友需要人臉服務。`, { A: `人臉`, B: `表單辨識器`, C: `文字分析`, D: `電腦視覺` }],
+      [250, "電腦視覺", "single", `必須判斷影像中汽車位置，以便估計車與車之間的距離。應使用哪種電腦視覺類型？`, "B", `判斷汽車位置是物件偵測。`, { A: `臉部偵測`, B: `物件偵測`, C: `影像分類`, D: `光學字元辨識（OCR）` }],
+      [251, "電腦視覺", "single", `處理零售商店影像並識別競爭對手產品，解決方案將使用自訂模型。應使用哪項 Azure 認知服務？`, "C", `自訂影像模型應使用自訂視覺。`, { A: `人臉`, B: `表單辨識器`, C: `自訂視覺`, D: `電腦視覺` }],
+      [252, "電腦視覺", "single", `哪一個電腦視覺功能可為數位相片產生自動標題？`, "D", `為影像產生標題是描述影像。`, { A: `找出感興趣的區域`, B: `偵測物件`, C: `辨識文字`, D: `描述影像` }],
+      [253, "電腦視覺", "multi", `使用「電腦視覺」服務可以完成哪兩項任務？`, ["A", "B"], `依題源答案，偵測人臉與識別手寫文字屬於電腦視覺服務。`, { A: `檢測圖像中的人臉`, B: `識別手寫文字`, C: `將圖像中的文本翻譯為不同語言`, D: `訓練自定義影像分類模型` }],
+      [254, "電腦視覺", "multi", `使用「電腦視覺」服務可以完成哪兩項任務？`, ["B", "C"], `品牌偵測與色彩配置偵測是電腦視覺功能。`, { A: `進行不同語言之間的文本翻譯`, B: `檢測圖像中的品牌`, C: `檢測圖像中的色彩配置`, D: `提取關鍵短語`, E: `將文字翻譯成不同的語言` }]
+    ]);
+
+    addImportedQuestions([
+      [255, "交談式 AI", "truefalse", `餐廳可以使用聊天機器人授權顧客透過網站或應用進行預訂。`, "A", `預訂流程可以由聊天機器人引導完成。`],
+      [256, "交談式 AI", "truefalse", `餐廳可以使用聊天機器人回答網頁上關於上班時間的詢問。`, "A", `回答營業時間等常見問題是聊天機器人的典型用途。`],
+      [257, "交談式 AI", "truefalse", `餐廳可以使用聊天機器人自動回應外部網站上的顧客評論。`, "B", `外部網站評論自動回應不是此題源認定的聊天機器人典型情境。`],
+      [258, "交談式 AI", "truefalse", `Azure Bot Service 可以與 Azure 認知服務整合。`, "A", `Bot 可整合語言、語音等 Azure AI 能力。`],
+      [259, "交談式 AI", "truefalse", `Azure Bot Service 以對話方式與客戶接洽。`, "A", `Azure Bot Service 用於建置和裝載交談式機器人。`],
+      [260, "交談式 AI", "truefalse", `Azure Bot Service 可以直接將常見問題解答 FAQ 導入問答集。`, "A", `依題源答案加入；常見做法是搭配 QnA Maker/問題解答知識庫。`],
+      [261, "交談式 AI", "truefalse", `QnA Maker 服務可以確定使用者話語的意圖。`, "B", `意圖判斷是 LUIS/CLU，QnA Maker 主要是知識庫問答。`],
+      [262, "交談式 AI", "truefalse", `您可以使用 QnA Maker 查詢 Azure SQL 資料庫。`, "B", `QnA Maker 使用知識庫，不是直接查詢 SQL 資料庫。`],
+      [263, "交談式 AI", "truefalse", `當您想讓知識庫為提交相似問題的不同使用者提供相同答案時，應使用 QnA Maker。`, "A", `QnA Maker 適合針對類似問題提供一致答案。`],
+      [264, "交談式 AI", "truefalse", `您可以透過使用網路聊天介面與機器人通訊。`, "A", `Web Chat 是 Bot 常見管道。`],
+      [265, "交談式 AI", "truefalse", `您可以通過使用 Microsoft Teams 與機器人通信。`, "A", `Bot 可整合 Microsoft Teams。`],
+      [266, "交談式 AI", "truefalse", `您可以透過使用電子郵件與機器人通訊。`, "A", `Bot 可支援多種通訊管道，包含 Email 類管道。`],
+      [267, "交談式 AI", "truefalse", `響應內部用戶查詢的機器人是交談式 AI 工作負載的一個範例。`, "A", `回答使用者查詢的機器人屬於交談式 AI。`],
+      [268, "交談式 AI", "truefalse", `顯示與輸入的搜索詞相關的圖像的應用程式是交談式 AI 工作負載的一個範例。`, "B", `搜尋並顯示圖片不是交談式 AI。`],
+      [269, "交談式 AI", "truefalse", `用於提交重置密碼請求的 Web 表單是交談式 AI 工作負載的一個範例。`, "A", `依題源答案加入；若只是一般表單，嚴格來說不一定是交談式 AI。`],
+      [270, "交談式 AI", "truefalse", `您可以使用 Cortana 與機器人交談。`, "B", `依題源答案加入。`],
+      [271, "交談式 AI", "truefalse", `您可以使用 Microsoft Teams 與機器人交談。`, "A", `Microsoft Teams 是 Bot 支援的常見管道。`],
+      [272, "交談式 AI", "truefalse", `您可以使用網頁聊天介面與機器人交談。`, "A", `Web Chat 可讓網站使用者和 Bot 互動。`],
+      [273, "交談式 AI", "truefalse", `網路聊天機器人可以與瀏覽網站的使用者進行互動。`, "A", `網站聊天是交談式 AI 的典型情境。`],
+      [274, "交談式 AI", "truefalse", `為預先錄製影片自動產生字幕是一項交談式 AI 範例。`, "B", `自動字幕是語音轉文字，不是交談式 AI。`],
+      [275, "交談式 AI", "truefalse", `可以回答諸如「今天天氣如何？」等問題的家用智慧裝置是一項交談式 AI 範例。`, "A", `可自然語言問答的智慧裝置屬於交談式 AI。`],
+      [276, "交談式 AI", "single", `公司開發網路聊天機器人自動回答常見客戶查詢後，應獲得哪些商業利益？`, "B", `自動回答常見問題可減少客服代理工作量。`, { A: `提高了產品可靠性`, B: `減少了客戶服務代理的工作量`, C: `增加了銷售額` }],
+      [277, "交談式 AI", "single", `哪種情況是網路聊天機器人的示例？`, "B", `從網站介面回答活動安排與購票 FAQ 是聊天機器人。`, { A: `把顧客在網頁輸入的問題翻譯為英語，以便由適當的人給顧客回電`, B: `從網站介面，回答有關音樂節活動安排和門票購買的常見問題`, C: `確定評論正負面並加入表情符號`, D: `通過電子郵件接受問題並轉寄給正確的人` }],
+      [278, "交談式 AI", "single", `交談式 AI 解決方案將透過電子郵件、Microsoft Teams 和網路聊天等多種管道交流。應使用哪種服務？`, "C", `Azure Bot Service 可支援多管道 Bot。`, { A: `文字分析`, B: `表單辨識器`, C: `Azure Bot Service`, D: `文字翻譯` }],
+      [279, "交談式 AI", "single", `有一個 FAQ PDF 檔，需要根據 FAQ 創建對話支持系統。應使用哪種服務？`, "A", `QnA Maker 可從 FAQ 建立問答知識庫。`, { A: `QnA Maker`, B: `電腦視覺`, C: `文字分析`, D: `語言理解（LUIS）` }],
+      [280, "自然語言處理", "single", `網站聊天機器人需根據客戶鍵入內容檢測客戶何時苦惱。應使用哪種類型的 AI 工作負載？`, "A", `從文字判斷情緒/苦惱屬於 NLP。`, { A: `自然語言處理`, B: `語意分割`, C: `迴歸`, D: `異常偵測` }],
+      [281, "交談式 AI", "single", `應使用哪個 AI 服務基於 FAQ 文件創建機器人？`, "C", `QnA Maker 可建立 FAQ 問答機器人。`, { A: `文字分析`, B: `語言理解（LUIS）`, C: `QnA Maker`, D: `語音` }],
+      [282, "交談式 AI", "single", `客戶支援 Web AI 解決方案需引導使用者找到最佳資源或答案，應整合哪個服務？`, "B", `QnA Maker 可用知識庫互動回答問題。`, { A: `人臉`, B: `QnA Maker`, C: `文本翻譯`, D: `自訂視覺` }],
+      [283, "交談式 AI", "single", `輸入問題的互動式回答作為應用程式的一部分，屬於哪項？`, "C", `互動式問答是交談式 AI。`, { A: `異常偵測`, B: `電腦視覺`, C: `交談式 AI`, D: `預測` }],
+      [284, "交談式 AI", "single", `網站聊天機器人需根據 Word 疑難排解指南與網頁 FAQ 回答問題。應使用哪個服務處理文件？`, "B", `QnA Maker/問題解答可從文件與 FAQ 建立知識庫。`, { A: `Language Understanding`, B: `QnA Maker`, C: `Azure Bot Service`, D: `文字分析` }],
+      [285, "交談式 AI", "single", `使用 FAQ 頁面建置 QnA Maker 機器人後，想新增專業問候語及其他友善回應，該怎麼做？`, "B", `依題源答案加入；常見標準答案通常是新增閒聊，建議核對原題。`, { A: `新增閒聊`, B: `建立多回合問題`, C: `提高回應的信賴等級閾值`, D: `啟用主動式學習` }],
+      [286, "交談式 AI", "single", `使用 QnA Maker 建置知識庫，可以使用哪種檔案格式來填入知識庫？`, "A", `PDF 是 QnA Maker 支援匯入的常見文件格式。`, { A: `PDF`, B: `ZIP`, C: `JPEG`, D: `PPTX` }],
+      [287, "自然語言處理", "single", `下列哪一項是互動語音回應系統 IVR 功能？`, "D", `依題源答案，將語音通話轉錄為文字屬於 IVR/語音整合能力。`, { A: `根據成本路由傳送通話`, B: `根據語音路由傳送通話`, C: `合併多個通話`, D: `將語音通話轉錄為文字` }],
+      [288, "交談式 AI", "single", `想建置交談式 AI 解決方案，在 Microsoft Teams、Microsoft Cortana、Amazon Alexa 中呈現，應使用哪項服務？`, "D", `Azure Bot Service 可整合多種通道。`, { A: `語音`, B: `QnA Maker`, C: `語言理解`, D: `Azure Bot Service` }],
+      [289, "交談式 AI", "multi", `哪兩種情況是交談式 AI 工作負載示例？`, ["A", "D"], `可問答的智慧裝置與互動式知識庫網站都是交談式 AI。`, { A: `家用智能設備可回答「今天天氣會怎樣？」`, B: `自動將前照燈插入汽車的裝配線機器`, C: `溫度達到閾值時打開風扇`, D: `使用知識庫以交互方式回答使用者問題的網站` }],
+      [290, "交談式 AI", "multi", `哪兩種情況是交談式 AI 工作負載示例？`, ["C", "D"], `依題源答案加入；聊天機器人自助找答案是交談式 AI，FAQ 建立服務則與問答知識庫相關。`, { A: `可減少人力資源負擔的互動式電話語音功能表`, B: `預先錄製訊息的電話答錄服務`, C: `讓使用者能夠自行在網站上尋找答案的聊天機器人`, D: `透過在公用網站中爬文來建立 FAQ 文件的服務` }],
+      [291, "交談式 AI", "multi", `需要實施聊天機器人以用預定答案回答簡單問題，減輕話務員負擔。應使用哪兩種 AI 服務？`, ["B", "C"], `QnA Maker 提供問答，Azure Bot Service 裝載/整合機器人。`, { A: `文字分析`, B: `QnA Maker`, C: `Azure Bot Service`, D: `文字翻譯` }],
+      [292, "交談式 AI", "multi", `為商務聊天機器人提供內容，使用 QnA Maker 建立問與答文字的方法有哪三種？`, ["B", "D", "E"], `可從網頁產生 Q&A、手動輸入 Q&A、匯入閒聊。`, { A: `將機器人連線到 Cortana 頻道並使用 Cortana`, B: `從現有的網頁產生問題與答案`, C: `使用自動機器學習訓練模型`, D: `手動輸入問題與答案`, E: `從預先定義的資料來源匯入閒聊內容` }],
+
+      [293, "機器學習", "truefalse", `根據文件內含文字的相似性分組文件為叢集範例。`, "A", `依相似性分組是叢集。`],
+      [294, "機器學習", "truefalse", `根據症狀和診斷測試結果分組相似患者為叢集範例。`, "B", `依題源答案加入；常見 AI-900 觀念通常會把相似病患分組視為叢集，建議核對。`],
+      [295, "機器學習", "truefalse", `根據花粉計數預測某人會罹患輕度、中度還是嚴重的過敏症狀為叢集範例。`, "B", `輕度/中度/嚴重是類別預測，屬於分類。`],
+      [296, "機器學習", "truefalse", `您使用未標記的數據訓練迴歸模型。`, "B", `迴歸是監督式學習，需要標籤。`],
+      [297, "機器學習", "truefalse", `分類方法用於預測隨時間變化的順序數值數據。`, "B", `連續或順序數值預測通常是迴歸/時間序列，不是分類。`],
+      [298, "機器學習", "truefalse", `根據專案的共同特徵對專案進行分組是叢集的一個示例。`, "A", `依共同特徵分組是叢集。`],
+      [299, "機器學習", "truefalse", `自動化機器學習是將機器學習模型開發的耗時重複工作自動化的過程。`, "A", `AutoML 會自動化多次訓練與模型選擇等工作。`],
+      [300, "機器學習", "truefalse", `自動化機器學習可自動從提供的使用案例中推斷出訓練資料。`, "B", `AutoML 仍需你提供/選擇訓練資料。`],
+      [301, "機器學習", "truefalse", `自動化機器學習透過執行多項訓練反覆運算而運作，並依指定計量評分和分級。`, "A", `AutoML 會跑多次反覆運算並依計量排名模型。`],
+      [302, "機器學習", "truefalse", `自動化機器學習可讓您指定資料集，並且會自動了解要預測的標籤。`, "B", `AutoML 通常仍需指定目標標籤欄位。`],
+      [303, "機器學習", "truefalse", `自動化機器學習使您能夠在互動式畫布上直觀地連接數據集和模組。`, "A", `依題源答案加入；常見標準觀念中，互動畫布連接模組通常是 Azure ML Designer。`],
+      [304, "機器學習", "truefalse", `自動化機器學習提供了在訓練管道中包含自定義 Python 腳本的能力。`, "A", `依題源答案加入；常見 AI-900 題中此敘述常與 AutoML 區分，建議核對。`],
+      [305, "機器學習", "truefalse", `自動化機器學習無需程式設計經驗即可實現機器學習解決方案。`, "A", `AutoML 可降低程式設計需求。`],
+      [306, "機器學習", "truefalse", `您應該使用用於訓練模型的相同數據來評估模型。`, "B", `評估應使用未參與訓練的驗證/測試資料。`],
+      [307, "機器學習", "truefalse", `準確度始終是用於衡量模型性能的主要指標。`, "A", `依題源答案加入；實務與常見課程中並非永遠如此，迴歸會用 RMSE/R2 等。`],
+      [308, "機器學習", "truefalse", `標記是用已知值標記訓練數據的過程。`, "A", `標記資料就是提供已知答案/標籤。`],
+      [309, "機器學習", "truefalse", `Azure 機器學習設計器提供拖放式可視畫布，用來構建、測試和部署機器學習模型。`, "A", `Designer 的核心是拖放式視覺畫布。`],
+      [310, "機器學習", "truefalse", `Azure 機器學習設計器支援您將進度另存為管道草稿。`, "A", `Designer 可建立並儲存管線。`],
+      [311, "機器學習", "truefalse", `Azure 機器學習設計器支援您包含自定義 JavaScript 函數。`, "B", `Designer 不支援自訂 JavaScript 函式。`],
+      [312, "機器學習", "single", `從 Azure 機器學習設計器部署即時推理管道作為服務，必須將模型部署到何處？`, "A", `依題源答案選本地 Web 服務。`, { A: `本地 Web 服務`, B: `Azure 容器實例`, C: `Azure Kubernetes（AKS）`, D: `Azure 機器學習計算` }],
+      [313, "機器學習", "single", `可以使用哪個指標來評估分類模型？`, "C", `真陽率是分類評估指標。`, { A: `決定係數（R2）`, B: `均方根誤差（RMSE）`, C: `真陽率`, D: `平均絕對誤差（MAE）` }],
+      [314, "機器學習", "single", `必須利用現有資料集建立訓練資料集和驗證資料集。應使用哪些模組？`, "D", `分割資料用於建立訓練與驗證資料集。`, { A: `新增資料列`, B: `選取資料集中的行`, C: `合併資料`, D: `分割資料` }],
+      [315, "機器學習", "single", `需要預測未來 10 年的海平面高度（以米為單位）。應使用哪種類型的機器學習？`, "A", `高度是數值，因此是迴歸。`, { A: `迴歸`, B: `分類`, C: `叢集` }],
+      [316, "機器學習", "single", `應使用哪種機器學習類型預測下個月售出的禮品卡數量？`, "C", `數量是數值預測，屬於迴歸。`, { A: `叢集`, B: `分類`, C: `迴歸` }],
+      [317, "機器學習", "single", `應使用哪種機器學習類型找出有相似購物習慣的人員群組？`, "A", `找相似群組是叢集。`, { A: `叢集`, B: `分類`, C: `迴歸` }],
+      [318, "機器學習", "single", `預測貸款是否將能夠償還的銀行系統是何種類型的機器學習範例？`, "B", `是否償還是類別結果，屬於分類。`, { A: `叢集`, B: `分類`, C: `迴歸` }],
+      [319, "機器學習", "single", `對於機器學習過程，應如何拆分用於訓練和評估的數據？`, "A", `訓練/評估是按資料列隨機切分。`, { A: `將數據隨機拆分為訓練行和評估行`, B: `將數據隨機拆分為訓練列和評估列`, C: `用特徵進行訓練，用標籤進行評估`, D: `用標籤進行訓練，用特徵進行評估` }],
+      [320, "機器學習", "single", `影響模型預測的資料值稱為？`, "C", `影響預測的輸入欄位是特徵/功能。`, { A: `識別碼`, B: `因變項`, C: `功能`, D: `標籤` }],
+      [321, "機器學習", "single", `用來進行預測的資料值稱為？`, "D", `依題源答案選標籤；常見用語中輸入是特徵、要預測的是標籤，建議留意題目語意。`, { A: `識別碼`, B: `因變項`, C: `特徵`, D: `標籤` }],
+      [322, "機器學習", "single", `Azure 機器學習設計器允許您透過以下方式建立機器學習模型：`, "A", `Designer 是在視覺畫布上新增並連接模組。`, { A: `在可視畫布上添加和連接模組`, B: `自動執行常見的數據準備任務`, C: `自動選擇一種演算法來建立最準確的模型`, D: `使用 Code First 的筆記本體驗` }],
+      [323, "機器學習", "single", `__________ 模型可用以預測拍賣品售價。`, "C", `售價是數值，因此是迴歸。`, { A: `叢集`, B: `分類`, C: `迴歸` }],
+      [324, "機器學習", "single", `機器學習任務配對：將日期拆分為月、日和年等欄位。`, "C", `從日期產生欄位屬於特徵工程。`, { A: `模型評估`, B: `模型訓練`, C: `特徵工程`, D: `模型部署` }],
+      [325, "機器學習", "single", `機器學習任務配對：選擇溫度和壓力來訓練天氣模型。`, "D", `選擇哪些欄位當輸入是特徵選擇。`, { A: `特徵工程`, B: `模型部署`, C: `模型訓練`, D: `特徵選擇` }],
+      [326, "機器學習", "single", `機器學習任務配對：檢查混淆矩陣的值。`, "D", `檢查混淆矩陣是模型評估。`, { A: `特徵工程`, B: `模型部署`, C: `模型訓練`, D: `模型評估` }],
+      [327, "機器學習", "single", `根據機場降雪量預測航班晚點多少分鐘，屬於哪種機器學習？`, "B", `多少分鐘是數值，屬於迴歸。`, { A: `分類`, B: `迴歸`, C: `叢集` }],
+      [328, "機器學習", "single", `將客戶細分為不同群體以支援市場行銷部，屬於哪種機器學習？`, "C", `客戶分群是叢集。`, { A: `分類`, B: `迴歸`, C: `叢集` }],
+      [329, "機器學習", "single", `預測學生能否完成大學課程，屬於哪種機器學習？`, "C", `依題源答案加入；通常「能否」是分類，建議核對原題。`, { A: `分類`, B: `迴歸`, C: `叢集` }],
+      [330, "電腦視覺", "single", `分開北極熊和棕熊的圖像，屬於哪種電腦視覺類型？`, "B", `把整張影像分為北極熊或棕熊是影像分類。`, { A: `人臉檢測`, B: `影像分類`, C: `臉部辨識`, D: `物件偵測` }],
+      [331, "電腦視覺", "single", `確定圖像中哪些像素是熊的一部分，屬於哪種電腦視覺類型？`, "C", `判斷像素/區域屬於什麼，是場景分割。`, { A: `人臉檢測`, B: `影像分類`, C: `場景分割`, D: `物件偵測` }],
+      [332, "電腦視覺", "single", `確定熊在照片中的位置，屬於哪種電腦視覺類型？`, "D", `找出位置是物件偵測。`, { A: `人臉檢測`, B: `影像分類`, C: `臉部辨識`, D: `物件偵測` }],
+      [333, "機器學習", "single", `要訓練模型預測出租車行程費用，應將什麼用作特徵？`, "B", `行程距離是輸入特徵；車費是要預測的標籤。`, { A: `各出租車行程的車費`, B: `各出租車行程的行程距離`, C: `數據集中的出租車行程數`, D: `各出租車行程的行程 ID` }],
+      [334, "機器學習", "single", `什麼是分類的用例？`, "D", `依題源答案加入；此選項看起來更像叢集，建議核對原題。`, { A: `根據距離預測某人是否騎自行車上班`, B: `根據睡眠時間預測喝多少杯咖啡`, C: `根據過去賽跑時間預測完成賽跑需要多少分鐘`, D: `分析圖像內容並對顏色相似的圖像進行分組` }],
+      [335, "機器學習", "single", `需要追蹤數個使用 Azure Machine Learning 進行訓練的模型版本。該怎麼做？`, "B", `追蹤模型版本應註冊模型。`, { A: `解釋模型`, B: `註冊模型`, C: `註冊訓練資料`, D: `佈建推斷叢集` }],
+      [336, "機器學習", "single", `使用 RFM 值識別客户群中的客層，屬於哪一項？`, "C", `依題源答案加入；常見觀念中 RFM 客戶分群通常是叢集，建議核對。`, { A: `叢集`, B: `回歸`, C: `分類`, D: `正規化` }],
+      [337, "機器學習", "single", `_________ 可用來衡量正確分類的影像比例。`, "A", `正確分類比例是精確度/Accuracy。`, { A: `精確度`, B: `信賴度`, C: `均方根誤差`, D: `情感` }],
+      [338, "責任 AI", "single", `使用 AutoML UI 建構模型，需確保符合責任 AI 透明度原則。應執行什麼？`, "A", `最佳解釋模型可協助理解模型。`, { A: `啟用最佳解釋模型`, B: `將驗證類型設為自動`, C: `將主要計量設為精確度`, D: `將並行反覆運算上限設為 0` }],
+      [339, "機器學習", "single", `哪一個機器學習技術可用於異常偵測？`, "C", `隨時間分析資料並識別異常變化，是異常偵測。`, { A: `根據使用者影像針對物件分類`, B: `根據影像內容分類影像`, C: `可隨著時間分析資料並識別異常變化`, D: `能夠理解書面及口語` }],
+      [340, "機器學習", "multi", `哪兩個動作會在資料擷取及 Azure Machine Learning 程序的資料準備階段執行？`, ["A", "E"], `合併資料集與移除缺少值記錄都屬於資料準備。`, { A: `合併多個資料集`, B: `使用即時預測的模型`, C: `計算模型的精確度`, D: `使用模型為測試資料評分`, E: `移除具有缺少值的記錄` }],
+      [341, "機器學習", "multi", `可以使用哪兩種計量來評估迴歸模型？`, ["B", "D"], `RMSE 與 R2 是迴歸常用評估計量。`, { A: `曲線下面積（AUC）`, B: `均方根誤差（RMSE）`, C: `平衡的精確度`, D: `決定係數（R2）`, E: `F1 分數` }],
+      [342, "機器學習", "multi", `可以使用哪兩種語言為 Azure 機器學習設計器編寫自定義代碼？`, ["B", "C"], `Designer 常見自訂程式碼支援 Python 與 R。`, { A: `C#`, B: `Python`, C: `R`, D: `Scala` }],
+      [343, "機器學習", "multi", `在 Azure 機器學習設計器中，可以將哪兩個元件拖到畫布上？`, ["B", "D"], `Designer 畫布可拖放模組與資料集。`, { A: `計算`, B: `模組`, C: `管道`, D: `資料集` }],
+      [344, "機器學習", "multi", `使用 Azure 機器學習設計工具發佈推斷管線。應使用哪兩個參數取用管線？`, ["C", "D"], `推斷服務通常用 REST 端點與驗證金鑰取用。`, { A: `模型名稱`, B: `訓練端點`, C: `驗證金鑰`, D: `REST 端點` }],
+      [345, "機器學習", "multi", `評估 Azure ML 基本工作區或企業工作區時，哪兩項任務需要企業工作區？`, ["B", "D"], `依題源答案加入。`, { A: `由 CSV 檔案創建數據集`, B: `創建用作工作站的計算實例`, C: `使用 GUI 運行自動化 ML 實驗`, D: `使用 GUI Azure ML 設計器定義並運行 ML 實驗` }],
+      [346, "機器學習", "multi", `使用 Machine Learning 設計工具部署 Azure ML 模型，應依序執行哪四項動作？`, ["E", "B", "A", "C"], `依題源順序加入；標準流程可記為準備資料、分割資料、定型、評估。`, { A: `內嵌及準備資料集`, B: `定型模型`, C: `對驗證資料集評估模型`, D: `對原始資料集評估模型`, E: `將資料隨機分割為訓練資料與驗證資料` }],
+      [347, "機器學習", "multi", `計劃將 Azure Machine Learning 模型部署為客端應用程式使用的服務，部署前應依序執行哪三個程序？`, ["B", "C", "E"], `依題源順序：資料準備、模型訓練、模型評估。`, { A: `模型重新訓練`, B: `資料準備`, C: `模型訓練`, D: `資料加密`, E: `模型評估` }]
+    ]);
+
+    const state = {
+      filter: "全部",
+      order: [...questions.map((q) => q.id)],
+      index: 0,
+      selected: new Set(),
+      answered: new Map(),
+      review: new Set(),
+      reviewMode: false,
+      reviewQueue: [],
+      score: 0,
+      streak: 0,
+      correct: 0
+    };
+
+    const el = {
+      score: document.querySelector("#score"),
+      streak: document.querySelector("#streak"),
+      answered: document.querySelector("#answered"),
+      accuracy: document.querySelector("#accuracy"),
+      positionText: document.querySelector("#positionText"),
+      poolText: document.querySelector("#poolText"),
+      progressBar: document.querySelector("#progressBar"),
+      categoryChip: document.querySelector("#categoryChip"),
+      typeChip: document.querySelector("#typeChip"),
+      questionText: document.querySelector("#questionText"),
+      typeNote: document.querySelector("#typeNote"),
+      options: document.querySelector("#options"),
+      feedback: document.querySelector("#feedback"),
+      submitBtn: document.querySelector("#submitBtn"),
+      nextBtn: document.querySelector("#nextBtn"),
+      prevBtn: document.querySelector("#prevBtn"),
+      nextIconBtn: document.querySelector("#nextIconBtn"),
+      markBtn: document.querySelector("#markBtn"),
+      shuffleBtn: document.querySelector("#shuffleBtn"),
+      resetBtn: document.querySelector("#resetBtn"),
+      categoryStats: document.querySelector("#categoryStats"),
+      reviewList: document.querySelector("#reviewList"),
+      answerKey: document.querySelector("#answerKey"),
+      toast: document.querySelector("#toast")
+    };
+
+    function filteredQuestions() {
+      if (state.reviewMode && state.reviewQueue.length) {
+        return state.reviewQueue
+          .map((id) => questions.find((q) => q.id === id))
+          .filter(Boolean);
+      }
+      const pool = state.order
+        .map((id) => questions.find((q) => q.id === id))
+        .filter((q) => state.filter === "全部" || q.category === state.filter);
+      return pool.length ? pool : questions;
+    }
+
+    function isPoolComplete(pool = filteredQuestions()) {
+      return pool.length > 0 && pool.every((q) => state.answered.has(q.id));
+    }
+
+    function beginReviewRound() {
+      state.reviewMode = true;
+      state.reviewQueue = [...state.review].sort((a, b) => a - b);
+      state.reviewQueue.forEach((id) => state.answered.delete(id));
+      state.index = 0;
+      renderQuestion();
+      toast(`開始錯題複習：${state.reviewQueue.length} 題`);
+    }
+
+    function finishReviewRound() {
+      state.reviewMode = false;
+      state.reviewQueue = [];
+      state.index = 0;
+      renderQuestion();
+      toast("錯題都答對了");
+    }
+
+    function nextButtonLabel() {
+      if (!isPoolComplete()) return "下一題";
+      if (state.review.size) return state.reviewMode ? "再練錯題" : "開始錯題複習";
+      return state.reviewMode ? "完成複習" : "完成本輪";
+    }
+
+    function currentQuestion() {
+      const pool = filteredQuestions();
+      state.index = Math.max(0, Math.min(state.index, pool.length - 1));
+      return pool[state.index];
+    }
+
+    function formatType(type) {
+      if (type === "multi") return "複選題";
+      if (type === "truefalse") return "是非題";
+      return "單選題";
+    }
+
+    function renderQuestion() {
+      const pool = filteredQuestions();
+      const q = currentQuestion();
+      const record = state.answered.get(q.id);
+      state.selected = new Set(record ? record.selected : []);
+
+      el.categoryChip.textContent = state.reviewMode ? "錯題複習" : q.category;
+      el.typeChip.textContent = formatType(q.type);
+      el.questionText.textContent = q.text;
+      el.typeNote.textContent = [
+        q.type === "multi" ? "複選題需選出所有正確答案。" : "",
+        state.reviewMode ? `答對會移出錯題池；目前還有 ${state.review.size} 題待清空。` : ""
+      ].filter(Boolean).join(" ");
+      el.positionText.textContent = `第 ${state.index + 1} 題`;
+      el.poolText.textContent = `${pool.length} 題`;
+      el.progressBar.style.width = `${((state.index + 1) / pool.length) * 100}%`;
+
+      el.options.innerHTML = "";
+      Object.entries(q.options).forEach(([letter, label]) => {
+        const btn = document.createElement("button");
+        btn.className = "option";
+        btn.type = "button";
+        btn.dataset.letter = letter;
+        btn.innerHTML = `<span class="letter">${letter}</span><span>${label}</span>`;
+        btn.addEventListener("click", () => toggleOption(letter));
+        el.options.appendChild(btn);
+      });
+
+      el.feedback.className = "feedback";
+      el.feedback.innerHTML = "";
+      el.submitBtn.style.display = record ? "none" : "";
+      el.nextBtn.style.display = record ? "" : "none";
+      el.nextBtn.textContent = nextButtonLabel();
+      el.submitBtn.disabled = state.selected.size === 0;
+      el.markBtn.innerHTML = state.review.has(q.id)
+        ? `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 11 3 3L22 4"/><path d="M19 21 12 17 5 21V5a2 2 0 0 1 2-2h8"/></svg>已在複習`
+        : `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21 12 17 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>加入複習`;
+
+      paintOptions(q, record);
+      if (record) showFeedback(q, record.correct, false);
+      renderStats();
+    }
+
+    function toggleOption(letter) {
+      const q = currentQuestion();
+      if (state.answered.has(q.id)) return;
+
+      if (q.type === "multi") {
+        if (state.selected.has(letter)) state.selected.delete(letter);
+        else state.selected.add(letter);
+      } else {
+        state.selected = new Set([letter]);
+      }
+
+      el.submitBtn.disabled = state.selected.size === 0;
+      paintOptions(q);
+    }
+
+    function sameAnswer(selected, answer) {
+      const a = [...selected].sort().join("");
+      const b = [...answer].sort().join("");
+      return a === b;
+    }
+
+    function submitAnswer() {
+      const q = currentQuestion();
+      if (!state.selected.size || state.answered.has(q.id)) return;
+      const selected = [...state.selected];
+      const correct = sameAnswer(selected, q.answer);
+      state.answered.set(q.id, { selected, correct });
+
+      if (correct) {
+        state.correct += 1;
+        state.streak += 1;
+        state.score += q.type === "multi" ? 15 : 10;
+        if (state.reviewMode) state.review.delete(q.id);
+        toast("答對了");
+      } else {
+        state.streak = 0;
+        state.review.add(q.id);
+        toast("已加入錯題複習");
+      }
+
+      el.submitBtn.style.display = "none";
+      el.nextBtn.style.display = "";
+      el.nextBtn.textContent = nextButtonLabel();
+      paintOptions(q, state.answered.get(q.id));
+      showFeedback(q, correct, true);
+      renderStats();
+    }
+
+    function paintOptions(q, record) {
+      document.querySelectorAll(".option").forEach((btn) => {
+        const letter = btn.dataset.letter;
+        btn.classList.toggle("selected", state.selected.has(letter));
+        btn.classList.remove("correct", "wrong");
+        if (record) {
+          if (q.answer.includes(letter)) btn.classList.add("correct");
+          if (record.selected.includes(letter) && !q.answer.includes(letter)) btn.classList.add("wrong");
+        }
+      });
+    }
+
+    function showFeedback(q, correct) {
+      const answerText = q.answer.map((letter) => `${letter}. ${q.options[letter]}`).join("、");
+      el.feedback.className = `feedback show ${correct ? "good" : "bad"}`;
+      el.feedback.innerHTML = `<strong>${correct ? "正確" : "再看一次"}：</strong>正解是 ${answerText}<br>${q.explanation}`;
+    }
+
+    function move(delta) {
+      const pool = filteredQuestions();
+      if (delta > 0 && isPoolComplete(pool)) {
+        if (state.review.size) {
+          beginReviewRound();
+          return;
+        }
+        if (state.reviewMode) {
+          finishReviewRound();
+          return;
+        }
+        toast("本輪完成");
+        return;
+      }
+      state.index = (state.index + delta + pool.length) % pool.length;
+      renderQuestion();
+    }
+
+    function setFilter(filter) {
+      state.reviewMode = false;
+      state.reviewQueue = [];
+      state.filter = filter;
+      state.index = 0;
+      document.querySelectorAll(".filter").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.filter === filter);
+      });
+      renderQuestion();
+    }
+
+    function shuffle() {
+      state.reviewMode = false;
+      state.reviewQueue = [];
+      for (let i = state.order.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.order[i], state.order[j]] = [state.order[j], state.order[i]];
+      }
+      state.index = 0;
+      renderQuestion();
+      toast("題目已洗牌");
+    }
+
+    function reset() {
+      state.index = 0;
+      state.selected.clear();
+      state.answered.clear();
+      state.review.clear();
+      state.reviewMode = false;
+      state.reviewQueue = [];
+      state.score = 0;
+      state.streak = 0;
+      state.correct = 0;
+      renderQuestion();
+      toast("本輪已重置");
+    }
+
+    function renderStats() {
+      const answeredCount = state.answered.size;
+      el.score.textContent = state.score;
+      el.streak.textContent = state.streak;
+      el.answered.textContent = answeredCount;
+      el.accuracy.textContent = answeredCount ? `${Math.round((state.correct / answeredCount) * 100)}%` : "0%";
+
+      const categories = [...new Set(questions.map((q) => q.category))];
+      el.categoryStats.innerHTML = "";
+      categories.forEach((category) => {
+        const total = questions.filter((q) => q.category === category).length;
+        const answered = questions.filter((q) => q.category === category && state.answered.has(q.id)).length;
+        const correct = questions.filter((q) => q.category === category && state.answered.get(q.id)?.correct).length;
+        const width = total ? Math.round((correct / total) * 100) : 0;
+        const row = document.createElement("div");
+        row.className = "category-row";
+        row.innerHTML = `<span>${category}</span><strong>${correct}/${total}</strong><div class="mini-bar"><span style="width:${width}%"></span></div>`;
+        el.categoryStats.appendChild(row);
+      });
+
+      el.reviewList.innerHTML = "";
+      if (!state.review.size) {
+        el.reviewList.innerHTML = `<div class="empty">目前沒有錯題。</div>`;
+      } else {
+        [...state.review].sort((a, b) => a - b).forEach((id) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "pill-btn";
+          btn.textContent = `第 ${id} 題`;
+          btn.addEventListener("click", () => jumpToId(id));
+          el.reviewList.appendChild(btn);
+        });
+      }
+
+      el.answerKey.innerHTML = "";
+      [...state.answered.entries()].sort((a, b) => a[0] - b[0]).forEach(([id, record]) => {
+        const q = questions.find((item) => item.id === id);
+        const row = document.createElement("div");
+        row.className = "key-row";
+        row.innerHTML = `<strong>${record.correct ? "對" : "錯"} ${id}</strong><span>${q.answer.join("、")}｜${q.category}</span>`;
+        el.answerKey.appendChild(row);
+      });
+      if (!state.answered.size) {
+        el.answerKey.innerHTML = `<div class="empty">答題後會顯示本輪紀錄。</div>`;
+      }
+    }
+
+    function jumpToId(id) {
+      const q = questions.find((item) => item.id === id);
+      if (!q) return;
+      state.reviewMode = true;
+      state.reviewQueue = [id];
+      state.answered.delete(id);
+      state.index = 0;
+      renderQuestion();
+    }
+
+    function toggleReview() {
+      const q = currentQuestion();
+      if (state.review.has(q.id)) {
+        state.review.delete(q.id);
+        toast("已移出複習");
+      } else {
+        state.review.add(q.id);
+        toast("已加入複習");
+      }
+      renderQuestion();
+    }
+
+    let toastTimer = null;
+    function toast(message) {
+      el.toast.textContent = message;
+      el.toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.toast.classList.remove("show"), 1300);
+    }
+
+    document.querySelectorAll(".filter").forEach((btn) => {
+      btn.addEventListener("click", () => setFilter(btn.dataset.filter));
+    });
+    el.submitBtn.addEventListener("click", submitAnswer);
+    el.nextBtn.addEventListener("click", () => move(1));
+    el.nextIconBtn.addEventListener("click", () => move(1));
+    el.prevBtn.addEventListener("click", () => move(-1));
+    el.shuffleBtn.addEventListener("click", shuffle);
+    el.resetBtn.addEventListener("click", reset);
+    el.markBtn.addEventListener("click", toggleReview);
+
+    renderQuestion();
+  </script>
+</body>
+</html>
